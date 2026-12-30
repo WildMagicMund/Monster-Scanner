@@ -7,7 +7,7 @@ Scan real animals to get monsters; collect and battle them. Raising (Tamagotchi 
 No money spent. Phone: Pixel 7. Testing mostly on PC. Web page hosted on GitHub Pages.
 
 ## Build order
-1. Scan test (built 2026-12-30, real model not yet tested)
+1. Scan test (working; v2 has a much bigger species list)
 2. Monster maker: stats and look from the scan result (plugs into confirmScan in index.html)
 3. One battle against a computer opponent
 4. Collection and real-life journal entries
