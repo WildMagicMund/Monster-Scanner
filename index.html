@@ -17,10 +17,15 @@
   details{margin-top:24px;border-top:1px solid #4d7a5c;padding-top:8px}
   details>*{margin:6px 0}
   pre{white-space:pre-wrap;font-size:12px}
+  #monster{background:#1f3327;border:1px solid #4d7a5c;border-radius:12px;padding:12px;margin:12px 0;text-align:center}
+  #monster svg{width:100%;max-width:280px}
+  #monster h2{margin:4px 0}
+  .stat{display:grid;grid-template-columns:70px 1fr 32px;gap:8px;align-items:center;text-align:left;margin:4px 0}
+  .stat i{height:10px;border-radius:5px;background:#6fcf8a}
 </style>
 </head>
 <body>
-<h1>Creature Scanner <small>scan test v2</small></h1>
+<h1>Creature Scanner <small>v3</small></h1>
 
 <div id="drop">
   <label class="btn">Take or choose a photo<input id="file" type="file" accept="image/*" hidden></label>
@@ -29,6 +34,7 @@
 <p id="status" role="status"></p>
 <img id="preview" alt="Your photo" hidden>
 <div id="choices"></div>
+<div id="monster" hidden></div>
 
 <details id="dev" open>
   <summary>Dev tools (temporary)</summary>
@@ -38,6 +44,7 @@
     <small>Skips the photo and the model. Instant, no download.</small>
   </div>
   <div><button id="againBtn" disabled>Rescan last photo</button>
+       <button id="rerollBtn" disabled>Reroll monster</button>
        <button id="clearBtn">Delete downloaded model</button></div>
   <div><label>Run the model on
     <select id="backend"><option value="wasm">CPU (safest)</option><option value="webgpu">GPU (experimental)</option></select>
@@ -402,12 +409,161 @@ function show(ranked, fake) {
   }));
 }
 
-// Step 2 (monster maker) will plug in here.
+// ---------- Monster maker ----------
+// Base stats per group: health, attack, defence, speed.
+const KINDS = {
+  mammal:    { type: 'Fur',    stats: [60, 55, 45, 50] },
+  bird:      { type: 'Sky',    stats: [45, 50, 40, 70] },
+  insect:    { type: 'Swarm',  stats: [40, 55, 45, 65] },
+  arachnid:  { type: 'Silk',   stats: [45, 65, 40, 55] },
+  reptile:   { type: 'Scale',  stats: [55, 50, 70, 30] },
+  amphibian: { type: 'Bog',    stats: [55, 45, 45, 55] },
+  fish:      { type: 'Tide',   stats: [50, 45, 45, 65] },
+  'other creepy-crawly': { type: 'Slime', stats: [70, 35, 60, 25] },
+  plant:     { type: 'Leaf',   stats: [70, 40, 60, 20] },
+  fungus:    { type: 'Spore',  stats: [60, 50, 55, 25] },
+};
+
+// The same seed always gives the same "random" numbers.
+function seeded(text) {
+  let h = 2166136261;
+  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => {
+    h = h + 0x6D2B79F5 | 0;
+    let t = Math.imul(h ^ h >>> 15, 1 | h);
+    t ^= t + Math.imul(t ^ t >>> 7, 61 | t);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function makeMonster(result, photo) {
+  const species = result.sci || result.group;
+  const seed = species + '|' + (photo?.seed ?? Math.random());
+  const kind = KINDS[result.group];
+  const forSpecies = seeded(species), forThisOne = seeded(seed);
+  const stats = kind.stats.map(base =>
+    Math.round(base * (0.85 + forSpecies() * 0.3) * (0.9 + forThisOne() * 0.2)));
+  const starts = ['Bo', 'Zi', 'Mo', 'Pip', 'Ru', 'Ta', 'Nib', 'Vex', 'Lu', 'Gru', 'Fen', 'Kip'];
+  const ends = ['bit', 'mo', 'zle', 'nok', 'pup', 'rax', 'dle', 'wig', 'ssa', 'gon'];
+  const pick = list => list[Math.floor(forThisOne() * list.length)];
+  return {
+    name: pick(starts) + pick(ends),
+    group: result.group, type: kind.type, species: result.name, sci: result.sci,
+    stats, colours: photo?.colours ?? [hsl(forThisOne), hsl(forThisOne)],
+    eyes: Math.floor(forThisOne() * 3), marks: Math.floor(forThisOne() * 3), seed,
+  };
+}
+
+const hsl = r => `hsl(${Math.floor(r() * 360)} 55% ${40 + Math.floor(r() * 25)}%)`;
+
+async function hash(text) {
+  if (!crypto.subtle) return text.length + ':' + text.slice(0, 200);
+  const d = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Two main colours from the middle of the photo, plus a fingerprint of it.
+async function readPhoto(file) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const canvas = Object.assign(document.createElement('canvas'), { width: 48, height: 48 });
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const side = Math.min(img.width, img.height) * 0.6;   // ignore most background
+  ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 48, 48);
+  const px = ctx.getImageData(0, 0, 48, 48).data;
+  const buckets = new Map();
+  for (let i = 0; i < px.length; i += 4) {
+    const key = (px[i] >> 6) * 16 + (px[i + 1] >> 6) * 4 + (px[i + 2] >> 6);
+    const b = buckets.get(key) || [0, 0, 0, 0];
+    b[0]++; b[1] += px[i]; b[2] += px[i + 1]; b[3] += px[i + 2];
+    buckets.set(key, b);
+  }
+  const sorted = [...buckets.values()].sort((a, b) => b[0] - a[0])
+    .map(b => [b[1] / b[0], b[2] / b[0], b[3] / b[0]]);
+  const first = sorted[0];
+  const second = sorted.find(c => Math.hypot(...c.map((v, i) => v - first[i])) > 70)
+    || first.map(v => v > 128 ? v * 0.55 : v + 90);
+  const css = c => `rgb(${c.map(Math.round).join(',')})`;
+  return { colours: [css(first), css(second)], seed: await hash(px.join(',')) };
+}
+
+// Simple original creature drawings. a = main colour, b = second colour.
+function draw(m) {
+  const [a, b] = m.colours;
+  const line = 'stroke="#0b120e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+  const el = (tag, attrs, fill = a) => `<${tag} ${attrs} fill="${fill}" ${line}/>`;
+  const oval = (x, y, rx, ry, fill) => el('ellipse', `cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"`, fill);
+  const shape = (d, fill) => el('path', `d="${d}"`, fill);
+  const stroke = d => `<path d="${d}" fill="none" stroke="#0b120e" stroke-width="7" stroke-linecap="round"/>` +
+                      `<path d="${d}" fill="none" stroke="${b}" stroke-width="3" stroke-linecap="round"/>`;
+  const both = f => f(1) + f(-1);            // mirrored left and right
+  const X = (side, dx) => 100 + side * dx;
+
+  const parts = {
+    mammal: () => both(s => shape(`M${X(s,20)} 75 L${X(s,52)} 30 L${X(s,55)} 90 Z`, b)) +
+      shape('M145 140 Q190 135 178 95 Q170 125 140 120 Z', b) + oval(100, 120, 55, 52) +
+      both(s => oval(X(s,28), 170, 18, 10, b)),
+    bird: () => both(s => shape(`M${X(s,40)} 105 Q${X(s,95)} 90 ${X(s,70)} 150 Q${X(s,50)} 145 ${X(s,40)} 140 Z`, b)) +
+      shape('M90 68 Q100 30 118 45 Q105 50 110 70 Z', b) + oval(100, 118, 48, 54) +
+      shape('M90 122 L110 122 L100 138 Z', '#e8a33d') + both(s => stroke(`M${X(s,18)} 168 v18`)),
+    insect: () => both(s => stroke(`M${X(s,12)} 70 Q${X(s,20)} 30 ${X(s,45)} 28`) +
+        oval(X(s,62), 100, 34, 24, b) + stroke(`M${X(s,30)} 140 l${s*30} 25`) + stroke(`M${X(s,20)} 160 l${s*18} 26`)) +
+      oval(100, 148, 34, 36, b) + oval(100, 100, 45, 40),
+    arachnid: () => both(s => [0, 1, 2, 3].map(i =>
+        stroke(`M${X(s,25)} ${100 + i*14} Q${X(s,85)} ${55 + i*28} ${X(s,80)} ${115 + i*22}`)).join('')) +
+      oval(100, 125, 46, 46) + both(s => shape(`M${X(s,6)} 140 l${s*10} 0 l${-s*6} 16 Z`, '#f4f1e8')),
+    reptile: () => shape('M135 150 Q195 165 182 118 Q175 145 130 130 Z') + oval(100, 135, 62, 38, b) +
+      shape('M50 135 Q55 75 100 70 Q145 75 150 135 Z', b) + oval(100, 100, 40, 36) +
+      both(s => oval(X(s,42), 170, 17, 10)),
+    amphibian: () => both(s => oval(X(s,30), 75, 22, 22) + shape(`M${X(s,35)} 140 Q${X(s,90)} 130 ${X(s,72)} 180 L${X(s,30)} 172 Z`, b)) +
+      oval(100, 125, 58, 45) + stroke('M72 135 Q100 155 128 135'),
+    fish: () => shape('M140 115 L188 80 L178 118 L188 155 Z', b) + shape('M75 75 Q105 35 130 78 Z', b) +
+      oval(95, 118, 58, 45) + shape('M95 135 Q120 150 100 165 Q85 150 95 135 Z', b),
+    'other creepy-crawly': () => both(s => stroke(`M${X(s,18)} 85 L${X(s,34)} 42`) + oval(X(s,34), 40, 8, 8, b)) +
+      shape('M35 175 Q30 70 100 70 Q165 75 160 140 Q190 175 140 178 Z') + oval(135, 140, 30, 30, b),
+    plant: () => shape('M100 75 Q50 60 58 22 Q100 30 100 75 Z', b) + shape('M100 75 Q150 60 142 22 Q100 30 100 75 Z', b) +
+      oval(100, 122, 48, 52) + both(s => oval(X(s,52), 135, 20, 10, b) + oval(X(s,22), 174, 16, 9, b)),
+    fungus: () => shape('M70 100 L65 175 Q100 190 135 175 L130 100 Z', b) +
+      shape('M30 108 Q35 35 100 35 Q165 35 170 108 Q100 125 30 108 Z'),
+  };
+
+  const eyeY = { fungus: 130, amphibian: 75, reptile: 96, arachnid: 115, insect: 98, fish: 108 }[m.group] ?? 105;
+  const gap = m.group === 'amphibian' ? 30 : 18;
+  const eye = s => {
+    const x = m.group === 'fish' ? (s > 0 ? 82 : 58) : X(s, gap);
+    const white = oval(x, eyeY, 11, m.eyes === 1 ? 8 : 13, '#fff');
+    const pupil = `<circle cx="${x}" cy="${eyeY + 2}" r="${m.eyes === 2 ? 8 : 5}" fill="#111"/>` +
+                  `<circle cx="${x + 2}" cy="${eyeY - 1}" r="2" fill="#fff"/>`;
+    const brow = m.eyes === 1 ? stroke(`M${x - s*12} ${eyeY - 11} L${x + s*12} ${eyeY - 18}`) : '';
+    return white + pupil + brow;
+  };
+  const markY = m.group === 'fungus' ? 62 : 148;
+  const marks = m.marks === 1
+    ? [-18, 0, 18].map((d, i) => `<circle cx="${100 + d}" cy="${markY + (i % 2) * 8}" r="5" fill="${b}" stroke="#0b120e"/>`).join('')
+    : m.marks === 2 ? stroke(`M82 ${markY} q18 10 36 0`) + stroke(`M88 ${markY + 12} q12 7 24 0`) : '';
+
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${m.name}, a ${m.type} creature">` +
+    `<ellipse cx="100" cy="185" rx="60" ry="8" fill="#0006"/>${parts[m.group]()}${marks}${both(eye)}</svg>`;
+}
+
+function showMonster(m) {
+  const names = ['Health', 'Attack', 'Defence', 'Speed'];
+  $('monster').innerHTML = draw(m) +
+    `<h2>${m.name}</h2><p>${m.type} type<br><small>from: ${m.species}${m.sci ? ` (${m.sci})` : ''}</small></p>` +
+    m.stats.map((v, i) => `<div class="stat"><span>${names[i]}</span><span><i style="display:block;width:${Math.min(v, 100)}%"></i></span><b>${v}</b></div>`).join('');
+  $('monster').hidden = false;
+}
+
+let photo = null, lastResult = null;
+
 function confirmScan(result) {
   $('choices').replaceChildren();
-  status(result ? `Confirmed: ${result.name}. Monster maker comes next.`
-                : 'No match. Try a closer, centred photo.');
-  log('Picked: ' + JSON.stringify(result));
+  if (!result) return status('No match. Try a closer, centred photo.');
+  lastResult = result;
+  const monster = makeMonster(result, result.fake ? null : photo);
+  showMonster(monster);
+  $('rerollBtn').disabled = false;
+  status(`A ${monster.name} appeared!`);
+  log('Monster: ' + JSON.stringify(monster));
 }
 
 async function scan(file) {
@@ -416,6 +572,8 @@ async function scan(file) {
   busy = true; lastFile = file;
   $('againBtn').disabled = $('fakeBtn').disabled = true;
   $('choices').replaceChildren();
+  $('monster').hidden = true;
+  $('rerollBtn').disabled = true;
   URL.revokeObjectURL($('preview').src);
   $('preview').src = URL.createObjectURL(file);
   $('preview').hidden = false;
@@ -427,6 +585,7 @@ async function scan(file) {
     log(`Scan took ${secs(t)} s`);
     const ranked = rank(res[imageSession.outputNames[0]].data);
     log(ranked.slice(0, 5).map(r => `  ${(r.p * 100).toFixed(1)}% ${r.name}`).join('\n'));
+    photo = await readPhoto(file);
     show(ranked, false);
   } catch (e) {
     status('Something broke: ' + (e.message || e));
@@ -450,7 +609,13 @@ $('fakeBtn').onclick = () => {
   const first = SPECIES[i];
   const rest = SPECIES.filter(s => s !== first && s.group === first.group).slice(0, 2);
   $('preview').hidden = true;
+  $('monster').hidden = true;
   show([{ ...first, p: 0.8 }, ...rest.map(s => ({ ...s, p: 0.05 }))], true);
+};
+$('rerollBtn').onclick = () => {
+  const monster = makeMonster(lastResult, lastResult.fake ? null : { ...photo, seed: Math.random() });
+  showMonster(monster);
+  status(`Rerolled: ${monster.name}`);
 };
 $('againBtn').onclick = () => scan(lastFile);
 $('clearBtn').onclick = async () => {

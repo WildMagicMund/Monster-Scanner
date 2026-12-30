@@ -8,7 +8,7 @@ No money spent. Phone: Pixel 7. Testing mostly on PC. Web page hosted on GitHub 
 
 ## Build order
 1. Scan test (working; v2 has a much bigger species list)
-2. Monster maker: stats and look from the scan result (plugs into confirmScan in index.html)
+2. Monster maker (v3, built 2026-12-30). Plants and fungi make monsters for now; may become items later.
 3. One battle against a computer opponent
 4. Collection and real-life journal entries
 
