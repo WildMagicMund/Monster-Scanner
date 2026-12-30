@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creature Scanner - scan test</title>
+<style>
+  body{font:16px system-ui,sans-serif;background:#14201a;color:#e8f0e9;max-width:560px;margin:auto;padding:16px}
+  h1{font-size:1.3rem}
+  button,.btn,select{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #4d7a5c;background:#1f3327;color:inherit;cursor:pointer}
+  button:disabled{opacity:.5}
+  .btn{display:inline-block;background:#3c8a58}
+  #drop{border:2px dashed #4d7a5c;border-radius:12px;padding:16px;text-align:center}
+  #preview{max-width:100%;max-height:300px;border-radius:8px;display:block;margin:12px auto}
+  #choices button{display:block;width:100%;text-align:left;margin:6px 0}
+  small{color:#9db8a5}
+  details{margin-top:24px;border-top:1px solid #4d7a5c;padding-top:8px}
+  details>*{margin:6px 0}
+  pre{white-space:pre-wrap;font-size:12px}
+</style>
+</head>
+<body>
+<h1>Creature Scanner <small>scan test</small></h1>
+
+<div id="drop">
+  <label class="btn">Take or choose a photo<input id="file" type="file" accept="image/*" hidden></label>
+  <p><small>On PC you can also drag a picture here, or paste one with Ctrl+V.</small></p>
+</div>
+<p id="status" role="status"></p>
+<img id="preview" alt="Your photo" hidden>
+<div id="choices"></div>
+
+<details id="dev" open>
+  <summary>Dev tools (temporary)</summary>
+  <div>
+    <select id="fakeSpecies"></select>
+    <button id="fakeBtn">Fake scan</button><br>
+    <small>Skips the photo and the model. Instant, no download.</small>
+  </div>
+  <div><button id="againBtn" disabled>Rescan last photo</button>
+       <button id="clearBtn">Delete downloaded model</button></div>
+  <div><label>Run the model on
+    <select id="backend"><option value="wasm">CPU (safest)</option><option value="webgpu">GPU (experimental)</option></select>
+  </label><br><small>Reload the page after changing this.</small></div>
+  <pre id="log"></pre>
+</details>
+
+<script type="module">
+const MODEL = 'jsteinshouer/trail-bingo-bioclip-onnx';
+const BASE = `https://huggingface.co/${MODEL}/resolve/main/`;
+const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+const TF = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1';
+const CACHE = 'creature-scanner-v1';
+
+// group | scientific name | common name
+const SPECIES = `
+mammal|Sciurus carolinensis|Eastern gray squirrel
+mammal|Tamiasciurus hudsonicus|American red squirrel
+mammal|Tamias striatus|Eastern chipmunk
+mammal|Procyon lotor|Raccoon
+mammal|Mephitis mephitis|Striped skunk
+mammal|Sylvilagus floridanus|Eastern cottontail rabbit
+mammal|Marmota monax|Groundhog
+mammal|Odocoileus virginianus|White-tailed deer
+mammal|Vulpes vulpes|Red fox
+mammal|Canis latrans|Coyote
+mammal|Felis catus|Domestic cat
+mammal|Canis familiaris|Domestic dog
+mammal|Oryctolagus cuniculus|Domestic rabbit
+mammal|Cavia porcellus|Guinea pig
+mammal|Mesocricetus auratus|Golden hamster
+bird|Corvus brachyrhynchos|American crow
+bird|Cyanocitta cristata|Blue jay
+bird|Cardinalis cardinalis|Northern cardinal
+bird|Poecile atricapillus|Black-capped chickadee
+bird|Turdus migratorius|American robin
+bird|Passer domesticus|House sparrow
+bird|Sturnus vulgaris|European starling
+bird|Columba livia|Rock pigeon
+bird|Zenaida macroura|Mourning dove
+bird|Branta canadensis|Canada goose
+bird|Anas platyrhynchos|Mallard
+bird|Larus delawarensis|Ring-billed gull
+bird|Junco hyemalis|Dark-eyed junco
+bird|Spinus tristis|American goldfinch
+bird|Buteo jamaicensis|Red-tailed hawk
+bird|Ardea herodias|Great blue heron
+bird|Melopsittacus undulatus|Budgerigar
+insect|Danaus plexippus|Monarch butterfly
+insect|Pieris rapae|Cabbage white butterfly
+insect|Papilio canadensis|Canadian tiger swallowtail
+insect|Actias luna|Luna moth
+insect|Pyrrharctia isabella|Woolly bear moth caterpillar
+insect|Apis mellifera|Western honey bee
+insect|Bombus impatiens|Common eastern bumble bee
+insect|Vespula germanica|German yellowjacket
+insect|Camponotus pennsylvanicus|Black carpenter ant
+insect|Harmonia axyridis|Asian lady beetle
+insect|Popillia japonica|Japanese beetle
+insect|Photinus pyralis|Common eastern firefly
+insect|Musca domestica|House fly
+insect|Anax junius|Common green darner dragonfly
+insect|Mantis religiosa|European mantis
+insect|Gryllus pennsylvanicus|Fall field cricket
+insect|Halyomorpha halys|Brown marmorated stink bug
+insect|Boisea trivittata|Boxelder bug
+arachnid|Araneus diadematus|Cross orbweaver spider
+arachnid|Salticus scenicus|Zebra jumping spider
+arachnid|Pholcus phalangioides|Cellar spider
+arachnid|Phidippus audax|Bold jumping spider
+arachnid|Phalangium opilio|Harvestman
+reptile|Chrysemys picta|Painted turtle
+reptile|Chelydra serpentina|Snapping turtle
+reptile|Thamnophis sirtalis|Common garter snake
+reptile|Eublepharis macularius|Leopard gecko
+reptile|Pogona vitticeps|Bearded dragon
+amphibian|Lithobates clamitans|Green frog
+amphibian|Lithobates pipiens|Northern leopard frog
+amphibian|Anaxyrus americanus|American toad
+amphibian|Plethodon cinereus|Eastern red-backed salamander
+fish|Carassius auratus|Goldfish
+fish|Betta splendens|Betta fish
+fish|Lepomis gibbosus|Pumpkinseed sunfish
+other creepy-crawly|Lumbricus terrestris|Earthworm
+other creepy-crawly|Cepaea nemoralis|Grove snail
+other creepy-crawly|Arion vulgaris|Slug
+other creepy-crawly|Armadillidium vulgare|Pill bug
+other creepy-crawly|Scutigera coleoptrata|House centipede
+plant|Taraxacum officinale|Dandelion
+plant|Trifolium repens|White clover
+plant|Plantago major|Broadleaf plantain
+plant|Solidago canadensis|Canada goldenrod
+plant|Acer saccharum|Sugar maple
+plant|Acer platanoides|Norway maple
+plant|Quercus rubra|Red oak
+plant|Betula papyrifera|Paper birch
+plant|Pinus strobus|Eastern white pine
+plant|Picea pungens|Blue spruce
+plant|Thuja occidentalis|Eastern white cedar
+plant|Toxicodendron radicans|Poison ivy
+plant|Epipremnum aureum|Golden pothos
+plant|Dracaena trifasciata|Snake plant
+plant|Chlorophytum comosum|Spider plant
+plant|Monstera deliciosa|Monstera
+plant|Aloe vera|Aloe vera
+fungus|Amanita muscaria|Fly agaric mushroom
+fungus|Coprinus comatus|Shaggy mane mushroom
+fungus|Trametes versicolor|Turkey tail fungus
+`.trim().split('\n').map(line => {
+  const [group, sci, name] = line.split('|');
+  return { group, sci, name };
+});
+
+const $ = id => document.getElementById(id);
+const status = text => $('status').textContent = text;
+const log = text => $('log').textContent += text + '\n';
+let ort, imageSession, table, lastFile, busy = false;
+
+// Keeps big downloads so they only happen once (where the browser allows it).
+async function download(file, label) {
+  const url = BASE + file;
+  let cache;
+  try { cache = await caches.open(CACHE); } catch { log('No storage here: will re-download.'); }
+  const hit = await cache?.match(url);
+  if (hit) return new Uint8Array(await hit.arrayBuffer());
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Download failed (${res.status}) for ${file}`);
+  const reader = res.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    status(`Downloading ${label} (first time only): ${Math.round(got / 1e6)} MB`);
+  }
+  const blob = new Blob(parts);
+  try { await cache?.put(url, new Response(blob)); } catch { log('Could not save the download.'); }
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+const createSession = bytes =>
+  ort.InferenceSession.create(bytes, { executionProviders: [$('backend').value] });
+
+// Turns every species name into numbers once, then saves them.
+async function buildTable() {
+  const key = 'https://local/table-' + await hash(JSON.stringify(SPECIES));
+  let cache;
+  try { cache = await caches.open(CACHE); } catch {}
+  const hit = await cache?.match(key);
+  if (hit) return new Float32Array(await hit.arrayBuffer());
+
+  const bytes = await download('text_encoder_fp16.onnx', 'name model, about 128 MB');
+  status('Preparing the species list...');
+  const { AutoTokenizer } = await import(TF);
+  const tokenizer = await AutoTokenizer.from_pretrained(MODEL);
+  const session = await createSession(bytes);
+  const out = new Float32Array(SPECIES.length * 512);
+  for (let i = 0; i < SPECIES.length; i++) {
+    const s = SPECIES[i];
+    const enc = tokenizer(`a photo of ${s.sci} with common name ${s.name}.`,
+      { padding: 'max_length', max_length: 77, truncation: true });
+    const ids = BigInt64Array.from(enc.input_ids.data, BigInt);
+    const res = await session.run({ input_ids: new ort.Tensor('int64', ids, [1, 77]) });
+    out.set(res[session.outputNames[0]].data, i * 512);
+    status(`Preparing the species list: ${i + 1} of ${SPECIES.length}`);
+  }
+  await session.release();   // free memory before loading the photo model
+  try { await cache?.put(key, new Response(out)); } catch {}
+  return out;
+}
+
+async function hash(text) {
+  if (!crypto.subtle) return String(text.length);
+  const d = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function load() {
+  if (imageSession) return;
+  const t = performance.now();
+  ort ??= await import(ORT + 'ort.webgpu.min.mjs');
+  ort.env.wasm.wasmPaths = ORT;
+  table ??= await buildTable();
+  const bytes = await download('image_encoder_fp16.onnx', 'photo model, about 173 MB');
+  status('Starting the model...');
+  imageSession = await createSession(bytes);
+  log(`Model ready in ${secs(t)} s`);
+}
+
+const secs = t => ((performance.now() - t) / 1000).toFixed(1);
+
+// Centre-crop to 224x224 and normalise the colours the way the model expects.
+async function toTensor(file) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const side = Math.min(img.width, img.height);
+  const canvas = Object.assign(document.createElement('canvas'), { width: 224, height: 224 });
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 224, 224);
+  const px = ctx.getImageData(0, 0, 224, 224).data;
+  const mean = [0.48145466, 0.4578275, 0.40821073], std = [0.26862954, 0.26130258, 0.27577711];
+  const data = new Float32Array(3 * 224 * 224);
+  for (let i = 0; i < 224 * 224; i++)
+    for (let c = 0; c < 3; c++)
+      data[c * 224 * 224 + i] = (px[i * 4 + c] / 255 - mean[c]) / std[c];
+  return new ort.Tensor('float32', data, [1, 3, 224, 224]);
+}
+
+// Compare the photo with every species and turn the scores into percentages.
+function rank(vector) {
+  const logits = SPECIES.map((_, i) => {
+    let dot = 0;
+    for (let j = 0; j < 512; j++) dot += vector[j] * table[i * 512 + j];
+    return dot * 100;
+  });
+  const max = Math.max(...logits);
+  const exp = logits.map(x => Math.exp(x - max));
+  const sum = exp.reduce((a, b) => a + b);
+  return SPECIES.map((s, i) => ({ ...s, p: exp[i] / sum })).sort((a, b) => b.p - a.p);
+}
+
+function show(ranked, fake) {
+  const groups = {};
+  for (const r of ranked) groups[r.group] = (groups[r.group] || 0) + r.p;
+  const [group, groupP] = Object.entries(groups).sort((a, b) => b[1] - a[1])[0];
+  const sure = ranked[0].p >= 0.5;
+  status((fake ? 'FAKE SCAN. ' : '') +
+    (sure ? `Looks like: ${ranked[0].name}. Right?` : `Not sure of the species. Maybe some kind of ${group}?`));
+  const options = ranked.slice(0, 3).map(r =>
+    ({ label: `${r.name} (${r.sci}) ${Math.round(r.p * 100)}%`, pick: { ...r, fake } }));
+  const broad = { label: `Just "some kind of ${group}" ${Math.round(groupP * 100)}%`,
+                  pick: { group, sci: null, name: `Unknown ${group}`, p: groupP, fake } };
+  sure ? options.push(broad) : options.unshift(broad);
+  options.push({ label: 'None of these', pick: null });
+  $('choices').replaceChildren(...options.map(o => {
+    const b = document.createElement('button');
+    b.textContent = o.label;
+    b.onclick = () => confirmScan(o.pick);
+    return b;
+  }));
+}
+
+// Step 2 (monster maker) will plug in here.
+function confirmScan(result) {
+  $('choices').replaceChildren();
+  status(result ? `Confirmed: ${result.name}. Monster maker comes next.`
+                : 'No match. Try a closer, centred photo.');
+  log('Picked: ' + JSON.stringify(result));
+}
+
+async function scan(file) {
+  if (busy || !file) return;
+  if (!file.type.startsWith('image/')) return status('That is not an image.');
+  busy = true; lastFile = file;
+  $('againBtn').disabled = $('fakeBtn').disabled = true;
+  $('choices').replaceChildren();
+  URL.revokeObjectURL($('preview').src);
+  $('preview').src = URL.createObjectURL(file);
+  $('preview').hidden = false;
+  try {
+    await load();
+    status('Looking...');
+    const t = performance.now();
+    const res = await imageSession.run({ pixel_values: await toTensor(file) });
+    log(`Scan took ${secs(t)} s`);
+    const ranked = rank(res[imageSession.outputNames[0]].data);
+    log(ranked.slice(0, 5).map(r => `  ${(r.p * 100).toFixed(1)}% ${r.name}`).join('\n'));
+    show(ranked, false);
+  } catch (e) {
+    status('Something broke: ' + (e.message || e));
+    log(String(e.stack || e));
+  } finally {
+    busy = false;
+    $('againBtn').disabled = $('fakeBtn').disabled = false;
+  }
+}
+
+$('file').onchange = e => { scan(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); scan(e.dataTransfer.files[0]); });
+addEventListener('paste', e => scan(e.clipboardData.files[0]));
+
+$('fakeSpecies').append(new Option('Random species', ''),
+  ...SPECIES.map((s, i) => new Option(`${s.group}: ${s.name}`, i)));
+$('fakeBtn').onclick = () => {
+  const chosen = $('fakeSpecies').value;
+  const i = chosen === '' ? Math.floor(Math.random() * SPECIES.length) : +chosen;
+  const first = SPECIES[i];
+  const rest = SPECIES.filter(s => s !== first && s.group === first.group).slice(0, 2);
+  $('preview').hidden = true;
+  show([{ ...first, p: 0.8 }, ...rest.map(s => ({ ...s, p: 0.05 }))], true);
+};
+$('againBtn').onclick = () => scan(lastFile);
+$('clearBtn').onclick = async () => {
+  try { await caches.delete(CACHE); status('Deleted. Reload the page.'); }
+  catch { status('Nothing to delete here.'); }
+};
+try { $('backend').value = localStorage.getItem('backend') || 'wasm'; } catch {}
+$('backend').onchange = () => { try { localStorage.setItem('backend', $('backend').value); } catch {} };
+</script>
+</body>
+</html>
