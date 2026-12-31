@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Creature Scanner - scan test</title>
+<title>MonsterScanner</title>
 <style>
   body{font:16px system-ui,sans-serif;background:#14201a;color:#e8f0e9;max-width:560px;margin:auto;padding:16px}
   h1{font-size:1.3rem}
@@ -21,13 +21,32 @@
   #monster canvas{display:block;margin:auto;width:100%;max-width:320px;image-rendering:pixelated}
   .tag{display:inline-block;padding:1px 9px;border-radius:99px;margin:0 3px;color:#fff;text-shadow:0 1px 2px #000a;font-size:14px}
   #monster h2{margin:4px 0}
-  .stat{display:grid;grid-template-columns:70px 1fr 32px;gap:8px;align-items:center;text-align:left;margin:4px 0}
-  .stat i{height:10px;border-radius:5px;background:#6fcf8a}
+  [hidden]{display:none!important}
+  nav{display:flex;gap:8px;margin:12px 0}
+  nav button{flex:1}
+  nav [aria-current=page],.go{background:#3c8a58}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+  #grid button{padding:8px 4px;text-align:center;overflow-wrap:anywhere;line-height:1.3}
+  #grid canvas{display:block;width:96px;height:96px;margin:0 auto 4px;image-rendering:pixelated}
+  .test{display:inline-block;padding:0 6px;border-radius:4px;background:#8a6a1f;color:#fff;font-size:11px}
+  dialog{background:#1f3327;color:inherit;border:1px solid #4d7a5c;border-radius:12px;padding:16px;width:min(420px,calc(100vw - 32px));box-sizing:border-box}
+  dialog::backdrop{background:#000a}
+  dialog canvas{display:block;margin:auto;width:100%;max-width:280px;image-rendering:pixelated}
+  dialog input{font:inherit;padding:10px;border-radius:8px;border:1px solid #4d7a5c;background:#14201a;color:inherit;min-width:0;flex:1}
+  dialog img{max-width:100%;max-height:200px;border-radius:8px;display:block;margin:8px auto}
+  #warn{background:#7a2f26;color:#fff;padding:12px;border-radius:8px}
 </style>
 </head>
 <body>
-<h1>Creature Scanner <small>v7</small></h1>
+<h1>MonsterScanner <small>v8</small></h1>
+<p id="warn" role="alert" hidden></p>
+<nav>
+  <button id="toScan" aria-current="page">Scan</button>
+  <button id="toList">Collection</button>
+</nav>
 
+<main id="scanView">
 <div id="drop">
   <label class="btn">Take or choose a photo<input id="file" type="file" accept="image/*" hidden></label>
   <p><small>On PC you can also drag a picture here, or paste one with Ctrl+V.</small></p>
@@ -36,17 +55,35 @@
 <img id="preview" alt="Your photo" hidden>
 <div id="choices"></div>
 <div id="monster" hidden></div>
+</main>
+
+<main id="listView" hidden>
+  <p id="count"></p>
+  <div id="grid"></div>
+  <div class="row">
+    <button id="backupBtn">Back up</button>
+    <button id="restoreBtn">Restore</button>
+    <input id="restoreFile" type="file" hidden>
+  </div>
+  <p id="listStatus" role="status"></p>
+  <small>Your collection lives only in this browser on this device. A backup is one file with every creature and photo. Restoring adds what's missing and never deletes or changes what's here.</small>
+</main>
+
+<dialog id="card" aria-labelledby="cardName"></dialog>
 
 <details id="dev" open>
   <summary>Dev tools (temporary)</summary>
   <div>
     <select id="fakeSpecies"></select>
     <button id="fakeBtn">Fake scan</button><br>
-    <small>Skips the photo and the model. Instant, no download.</small>
+    <small>Skips the photo and the model. Anything kept from here, from Reroll, or with Looks forced is marked TEST.</small>
   </div>
+  <div><button id="fillBtn">Keep 10 random fakes</button>
+       <button id="wipeTestsBtn">Delete all TEST creatures</button>
+       <button id="wipeAllBtn">Delete whole collection</button></div>
   <div><button id="againBtn" disabled>Rescan last photo</button>
        <button id="rerollBtn" disabled>Reroll monster</button>
-       <label>Rarity <select id="rarity"><option value="">natural odds</option><option value="1">always Common</option><option value="2">always Rare</option><option value="3">always Mythic</option></select></label>
+       <label>Looks <select id="tier"><option value="">natural odds</option></select></label>
        <button id="clearBtn">Delete downloaded model</button></div>
   <div><button id="exportBtn">Save species file</button><br>
     <small>Makes species-vectors.bin. Upload it next to index.html so the list loads instantly.</small></div>
@@ -56,8 +93,10 @@
   <pre id="log"></pre>
 </details>
 
-<script src="creatures.js?v=7"></script>
+<script src="creatures.js?v=8"></script>
+<script src="save.js?v=8"></script>
 <script type="module">
+const VERSION = 8;                 // must match the ?v= numbers above and the version in save.js
 const MODEL = 'jsteinshouer/trail-bingo-bioclip-onnx';
 const BASE = `https://huggingface.co/${MODEL}/resolve/main/`;
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -67,6 +106,15 @@ const CACHE = 'creature-scanner-v1';
 const $ = id => document.getElementById(id);
 const status = text => $('status').textContent = text;
 const log = text => $('log').textContent += text + '\n';
+
+// Catches a file that was not uploaded, or an old copy the browser held on to.
+const missing = typeof SPECIES === 'undefined' ? 'creatures.js' :
+  typeof Save === 'undefined' || Save.version !== VERSION ? 'save.js' : '';
+if (missing) {
+  $('warn').textContent = `${missing} is missing or out of date. Upload it next to index.html, wait a minute, then press Ctrl+F5.`;
+  $('warn').hidden = false;
+  throw new Error($('warn').textContent);
+}
 let ort, imageSession, table, lastFile, busy = false;
 
 // Keeps big downloads so they only happen once (where the browser allows it).
@@ -223,26 +271,56 @@ function show(ranked, fake) {
 }
 
 // ---------- Monster maker (art and species live in creatures.js) ----------
-// Base stats per group: health, attack, defence, speed.
-const STATS = {
-  mammal: [60,55,45,50], bird: [45,50,40,70], insect: [40,55,45,65], arachnid: [45,65,40,55], reptile: [55,50,70,30],
-  amphibian: [55,45,45,55], fish: [50,45,45,65], 'other creepy-crawly': [70,35,60,25], plant: [70,40,60,20], fungus: [60,50,55,25],
-};
-const RARITY = { 1: ['Common', 1], 2: ['Rare', 1.12], 3: ['Mythic', 1.28] };
+// Looks tiers. They change looks only, never strength. Each promises how many things
+// differ from the real animal. Creatures save the tier's number, so names can change freely.
+const TIERS = [
+  { name: 'Plain',   odds: .65, wild: 1,   from: 0, to: 1 },
+  { name: 'Unusual', odds: .23, wild: 2,   from: 2, to: 2 },
+  { name: 'Bizarre', odds: .09, wild: 2.5, from: 3, to: 3 },
+  { name: 'Fabled',  odds: .03, wild: 3,   from: 4, to: 99 },
+];
+const tierName = n => TIERS[n - 1]?.name ?? 'Unknown';
+
+// Counts what differs from the real animal: parts, pattern, eyes, odd colour, mutation.
+function changes(look) {
+  const a = ANIMALS[look.animal];
+  return Object.keys(look.traits).filter(k => look.traits[k] !== (a[k] || 'none')).length +
+    (look.pattern !== (a.pattern || 'plain')) + (look.eyes !== (a.eyes || 'round')) +
+    (look.rarity !== 'natural') + (look.extraEye !== 'none');
+}
+
+// Tries variations until one has the number of changes its tier promises.
+function rollLook(animal, seed, tier) {
+  const { wild, from, to } = TIERS[tier - 1];
+  let best, miss = Infinity;
+  for (let i = 0; i < 300 && miss > 0; i++) {
+    const look = makeCreature(animal, `${seed}/${i}`, {}, wild), n = changes(look);
+    const off = Math.max(from - n, n - to, 0);
+    if (off < miss) { best = look; miss = off; }
+  }
+  return best;
+}
+
+function rollTier(luck) {
+  for (const [i, t] of TIERS.entries()) if ((luck -= t.odds) < 0) return i + 1;
+  return 1;
+}
 
 function makeMonster(result, photo) {
   const seed = photo?.seed ?? Math.random().toString(36).slice(2);
   const roll = rngFrom(`${result.sci || result.group}|${seed}`);
   // "Some kind of bird" borrows the look of one of the birds.
-  const look = result.sci ? result.name : roll.pick(SPECIES.filter(s => s.group === result.group)).name;
-  const luck = roll();
-  const wild = +$('rarity').value || (luck < .8 ? 1 : luck < .97 ? 2 : 3);
-  const creature = makeCreature(look, seed, {}, wild);
-  const species = rngFrom(result.sci || result.group);
-  const stats = STATS[result.group].map(base => Math.round(base * RARITY[wild][1] * species.range(.85, 1.15) * roll.range(.9, 1.1)));
-  const name = roll.pick(['Bo','Zi','Mo','Pip','Ru','Ta','Nib','Vex','Lu','Gru','Fen','Kip']) +
+  const drawn = result.sci ? result : roll.pick(SPECIES.filter(s => s.group === result.group));
+  const luck = roll(), forced = +$('tier').value;
+  const tier = forced || rollTier(luck);
+  const nick = roll.pick(['Bo','Zi','Mo','Pip','Ru','Ta','Nib','Vex','Lu','Gru','Fen','Kip']) +
                roll.pick(['bit','mo','zle','nok','pup','rax','dle','wig','ssa','gon']);
-  return { name, rarity: RARITY[wild][0], stats, creature, species: result.name, sci: result.sci };
+  // Everything needed to draw it again goes in "look", so later changes to the odds or lists can't alter it.
+  return Save.create({
+    nick, tier, species: result.name, sci: result.sci, group: result.group,
+    look: rollLook(drawn.name, seed, tier), lookSci: drawn.sci,
+    print: photo?.seed ?? null, photo: photo?.small ?? null, test: !photo || !!forced,
+  });
 }
 
 // A fingerprint of the photo, so the same photo always hatches the same monster.
@@ -251,7 +329,15 @@ async function readPhoto(file) {
   const canvas = Object.assign(document.createElement('canvas'), { width: 48, height: 48 });
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, 48, 48);
-  return { seed: await hash(ctx.getImageData(0, 0, 48, 48).data.join(',')) };
+  const seed = await hash(ctx.getImageData(0, 0, 48, 48).data.join(','));
+  // A small copy for the collection. Redrawing it also drops hidden details such as GPS location.
+  const scale = Math.min(1, 320 / Math.max(img.width, img.height));
+  const mini = Object.assign(document.createElement('canvas'),
+    { width: Math.max(1, Math.round(img.width * scale)), height: Math.max(1, Math.round(img.height * scale)) });
+  const mctx = mini.getContext('2d');
+  mctx.imageSmoothingQuality = 'high';
+  mctx.drawImage(img, 0, 0, mini.width, mini.height);
+  return { seed, small: mini.toDataURL('image/jpeg', .75) };
 }
 
 async function hash(text) {
@@ -260,32 +346,83 @@ async function hash(text) {
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-let blink;
-function showMonster(m) {
-  const frames = drawCreature(m.creature, { size: 160 });
-  const cv = Object.assign(document.createElement('canvas'), { width: 160, height: 160 });
-  cv.setAttribute('role', 'img');
-  cv.setAttribute('aria-label', `${m.name}, a ${m.creature.types.join(' and ')} creature`);
-  const paint = img => cv.getContext('2d').putImageData(new ImageData(img.data, img.size), 0, 0);
-  paint(frames.open);
-  clearInterval(blink);
-  blink = setInterval(() => { paint(frames.shut); setTimeout(() => paint(frames.open), 160); }, 3500);
-  const names = ['Health', 'Attack', 'Defence', 'Speed'];
-  const info = document.createElement('div');
-  info.innerHTML = `<h2>${m.name}</h2><p>${m.creature.types.map(t => `<span class="tag" style="background:${TYPES[t].c}">${t}</span>`).join('')} ${m.rarity}</p>` +
-    `<p><small>from: ${m.species}${m.sci ? ` (${m.sci})` : ''}</small></p>` +
-    m.stats.map((v, i) => `<div class="stat"><span>${names[i]}</span><span><i style="display:block;width:${Math.min(v, 100)}%"></i></span><b>${v}</b></div>`).join('');
-  $('monster').replaceChildren(cv, info);
-  $('monster').hidden = false;
+// Small helper for building page pieces. Text is always added as plain text.
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
 }
 
-let photo = null, lastResult = null;
+// Finds the look to draw, even if a species was renamed after the creature was saved.
+function lookOf(m) {
+  if (ANIMALS[m.look.animal]) return m.look;
+  const now = SPECIES.find(s => s.sci === m.lookSci);
+  if (!now) throw new Error(`${m.look.animal} is no longer in creatures.js`);
+  return { ...m.look, animal: now.name };
+}
+
+function portrait(m, size, blinks) {
+  const cv = el('canvas', { width: size, height: size });
+  cv.setAttribute('role', 'img');
+  cv.setAttribute('aria-label', `${m.nick}, a ${m.look.types.join(' and ')} creature`);
+  let frames;
+  try { frames = drawCreature(lookOf(m), { size }); }
+  catch (e) { log(`Could not draw ${m.nick}: ${e.message}`); return cv; }   // still saved, just not drawn
+  const paint = img => cv.getContext('2d').putImageData(new ImageData(img.data, img.size), 0, 0);
+  paint(frames.open);
+  if (blinks) {
+    const timer = setInterval(() => {
+      if (!cv.isConnected) return clearInterval(timer);
+      paint(frames.shut);
+      setTimeout(() => paint(frames.open), 160);
+    }, 3500);
+  }
+  return cv;
+}
+
+const typeTags = m => m.look.types.map(t => {
+  const tag = el('span', { className: 'tag' }, t);
+  tag.style.background = TYPES[t]?.c ?? '#555';
+  return tag;
+});
+const testTag = m => m.test ? [el('span', { className: 'test' }, 'TEST')] : [];
+const fromText = m => `from: ${m.species}${m.sci ? ` (${m.sci})` : ''}`;
+
+let photo = null, lastResult = null, busyKeeping = false;
+
+async function showMonster(m) {
+  const keep = el('button', { className: 'go' }, 'Keep');
+  keep.onclick = async () => {
+    if (busyKeeping) return;
+    busyKeeping = keep.disabled = true;
+    try {
+      await Save.put(m);
+      keep.textContent = 'Kept';
+      status(`${m.nick} joined your collection.`);
+      log(`Saves protected from automatic clean-up: ${await Save.protect() ? 'yes' : 'no'}`);
+    } catch (e) {
+      keep.disabled = false;
+      status(`Could not save ${m.nick}: ${e.message}`);
+    }
+    busyKeeping = false;
+    updateCount();
+  };
+  $('monster').replaceChildren(portrait(m, 160, true), el('h2', {}, m.nick),
+    el('p', {}, ...typeTags(m), ` ${tierName(m.tier)} `, ...testTag(m)),
+    el('p', {}, el('small', {}, fromText(m))), keep);
+  $('monster').hidden = false;
+  // The same photo always makes the same creature, so it can only be kept once.
+  if (m.print && !m.test) {
+    const twin = (await Save.all().catch(() => [])).find(c => c.print === m.print && c.sci === m.sci && !c.test);
+    if (twin && !keep.disabled) { keep.disabled = true; keep.textContent = `Already kept as ${twin.nick}`; }
+  }
+}
 
 function hatch(result, fromPhoto, message) {
-  const monster = makeMonster(result, fromPhoto);
-  showMonster(monster);
-  status(message(monster));
-  log(`Monster: ${monster.name}, ${monster.rarity}, ${monster.creature.animal}, ${monster.creature.types.join('/')}, seed ${monster.creature.seed}`);
+  const m = makeMonster(result, fromPhoto);
+  showMonster(m);
+  status(message(m));
+  log(`Creature: ${m.nick}, ${tierName(m.tier)} (${changes(m.look)} changes), ${m.look.animal}, ${m.look.types.join('/')}, seed ${m.look.seed}`);
 }
 
 function confirmScan(result) {
@@ -293,13 +430,129 @@ function confirmScan(result) {
   if (!result) return status('No match. Try a closer, centred photo.');
   lastResult = result;
   $('rerollBtn').disabled = false;
-  hatch(result, result.fake ? null : photo, m => `A ${m.name} appeared!`);
+  hatch(result, result.fake ? null : photo, m => `${m.nick} appeared!`);
 }
+
+// ---------- Collection ----------
+const listStatus = text => $('listStatus').textContent = text;
+const tiles = new Map();           // finished tiles, so each creature is drawn once per visit
+let waiting = [], drawing = false;
+
+function go(view) {
+  $('scanView').hidden = view !== 'scan';
+  $('listView').hidden = view !== 'list';
+  $('toScan').toggleAttribute('aria-current', false);
+  $('toList').toggleAttribute('aria-current', false);
+  $(view === 'scan' ? 'toScan' : 'toList').setAttribute('aria-current', 'page');
+  if (view === 'list') { listStatus(''); refresh(); }
+}
+
+async function updateCount() {
+  try { $('toList').textContent = `Collection (${(await Save.all()).length})`; }
+  catch (e) { log(`Collection not available: ${e.message}`); }
+}
+
+// Draws pictures only when they scroll into view, one at a time, so the page never freezes for long.
+const watcher = new IntersectionObserver(seen => {
+  for (const s of seen) if (s.isIntersecting) { watcher.unobserve(s.target); waiting.push(s.target); }
+  drawNext();
+}, { rootMargin: '200px' });
+function drawNext() {
+  if (drawing || !waiting.length) return;
+  drawing = true;
+  setTimeout(() => {
+    const tile = waiting.shift();
+    if (tile.isConnected) tile.querySelector('canvas').replaceWith(portrait(tile.creature, 96));
+    else watcher.observe(tile);    // list was redrawn meanwhile: try again when it is back
+    drawing = false;
+    drawNext();
+  });
+}
+
+async function refresh() {
+  let list;
+  try { list = await Save.all(); }
+  catch (e) { return listStatus(`Your collection can't be opened here: ${e.message}`); }
+  $('toList').textContent = `Collection (${list.length})`;
+  const tests = list.filter(m => m.test).length;
+  $('count').textContent = list.length
+    ? `${list.length} creature${list.length === 1 ? '' : 's'}${tests ? `, ${tests} of them TEST` : ''}`
+    : 'Nothing here yet. Scan something and press Keep.';
+  const here = new Set(list.map(m => m.id));
+  for (const id of tiles.keys()) if (!here.has(id)) tiles.delete(id);
+  $('grid').replaceChildren(...list.map(m => {
+    let tile = tiles.get(m.id);
+    if (!tile) {
+      tile = el('button', {}, el('canvas', { width: 96, height: 96 }), el('span'));
+      tiles.set(m.id, tile);
+      watcher.observe(tile);
+    }
+    tile.creature = m;
+    tile.onclick = () => openCard(m);
+    tile.lastChild.replaceChildren(m.nick, el('br'), el('small', {}, `${tierName(m.tier)} `), ...testTag(m));
+    return tile;
+  }));
+}
+
+function openCard(m) {
+  const card = $('card');
+  const name = el('input', { value: m.nick, maxLength: 24 });
+  name.setAttribute('aria-label', 'Name');
+  const rename = async () => {
+    const nick = name.value.trim();
+    if (!nick || nick === m.nick) return card.close();
+    try { await Save.put({ ...m, nick }); card.close(); refresh(); }
+    catch (e) { note.textContent = `Could not save the name: ${e.message}`; }
+  };
+  name.onkeydown = e => { if (e.key === 'Enter') rename(); };
+  const note = el('p', {});
+  const release = el('button', { onclick: async () => {
+    if (!confirm(`Release ${m.nick}? This can't be undone unless it's in a backup.`)) return;
+    try { await Save.remove([m.id]); card.close(); refresh(); listStatus(`${m.nick} was released.`); }
+    catch (e) { note.textContent = `Could not release: ${e.message}`; }
+  } }, 'Release');
+  const photoOk = typeof m.photo === 'string' && m.photo.startsWith('data:image/');
+  card.replaceChildren(portrait(m, 160, true), el('h2', { id: 'cardName' }, m.nick),
+    el('p', {}, ...typeTags(m), ` ${tierName(m.tier)} `, ...testTag(m)),
+    el('p', {}, el('small', {}, fromText(m), el('br'), `found: ${new Date(m.found).toLocaleDateString(undefined, { dateStyle: 'long' })}`)),
+    ...(photoOk ? [el('img', { src: m.photo, alt: `The photo ${m.nick} came from` })] : []),
+    el('div', { className: 'row' }, name, el('button', { onclick: rename }, 'Rename')), note,
+    el('div', { className: 'row' }, el('button', { className: 'go', autofocus: true, onclick: () => card.close() }, 'Close'), release));
+  card.showModal();
+  card.scrollTop = 0;
+}
+$('card').onclose = () => $('card').replaceChildren();
+$('toScan').onclick = () => go('scan');
+$('toList').onclick = () => go('list');
+
+$('backupBtn').onclick = async () => {
+  try {
+    const { count, blob } = await Save.backup();
+    if (!count) return listStatus('There is nothing to back up yet.');
+    const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    const url = URL.createObjectURL(blob);
+    el('a', { href: url, download: `monsterscanner-backup-${day}.json` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    listStatus(`Backed up ${count} creature${count === 1 ? '' : 's'}. Check your Downloads folder.`);
+  } catch (e) { listStatus(`Could not back up: ${e.message}`); }
+};
+$('restoreBtn').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const r = await Save.restore(await file.text());
+    await refresh();
+    listStatus(`Restored ${r.added}. ${r.already} already here.${r.damaged ? ` ${r.damaged} could not be read.` : ''}`);
+  } catch (err) { listStatus(err.message); }
+};
 
 async function scan(file) {
   if (busy || !file) return;
   if (!file.type.startsWith('image/')) return status('That is not an image.');
   busy = true; lastFile = file;
+  go('scan');
   $('againBtn').disabled = $('fakeBtn').disabled = true;
   $('choices').replaceChildren();
   $('monster').hidden = true;
@@ -331,18 +584,38 @@ addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); scan(e.dataTransfer.files[0]); });
 addEventListener('paste', e => scan(e.clipboardData.files[0]));
 
+$('tier').append(...TIERS.map((t, i) => new Option(`always ${t.name}`, i + 1)));
 $('fakeSpecies').append(new Option('Random species', ''),
   ...SPECIES.map((s, i) => new Option(`${s.group}: ${s.name}`, i)));
 $('fakeBtn').onclick = () => {
   const chosen = $('fakeSpecies').value;
   const i = chosen === '' ? Math.floor(Math.random() * SPECIES.length) : +chosen;
   const first = SPECIES[i];
+  go('scan');
   const rest = SPECIES.filter(s => s !== first && s.group === first.group).slice(0, 2);
   $('preview').hidden = true;
   $('monster').hidden = true;
   show([{ ...first, p: 0.8 }, ...rest.map(s => ({ ...s, p: 0.05 }))], true);
 };
-$('rerollBtn').onclick = () => hatch(lastResult, null, m => `Rerolled: ${m.name}`);
+$('rerollBtn').onclick = () => { go('scan'); hatch(lastResult, null, m => `Rerolled: ${m.nick}`); };
+$('fillBtn').onclick = async () => {
+  try {
+    for (let i = 0; i < 10; i++) await Save.put(makeMonster(SPECIES[Math.floor(Math.random() * SPECIES.length)], null));
+  } catch (e) { return status(`Could not save: ${e.message}`); }
+  go('list');
+};
+async function wipe(which, label) {
+  try {
+    const ids = (await Save.all()).filter(which).map(m => m.id);
+    if (!ids.length) { go('list'); return listStatus('Nothing to delete.'); }
+    if (!confirm(`Delete ${ids.length} ${label}? This can't be undone.`)) return;
+    await Save.remove(ids);
+    go('list');
+    listStatus(`Deleted ${ids.length}.`);
+  } catch (e) { status(`Could not delete: ${e.message}`); }
+}
+$('wipeTestsBtn').onclick = () => wipe(m => m.test, 'TEST creature(s)');
+$('wipeAllBtn').onclick = () => wipe(() => true, 'creature(s), including real ones');
 $('againBtn').onclick = () => scan(lastFile);
 $('exportBtn').onclick = async () => {
   if (busy) return;
@@ -370,6 +643,7 @@ $('clearBtn').onclick = async () => {
 };
 try { $('backend').value = localStorage.getItem('backend') || 'wasm'; } catch {}
 $('backend').onchange = () => { try { localStorage.setItem('backend', $('backend').value); } catch {} };
+updateCount();
 </script>
 </body>
 </html>

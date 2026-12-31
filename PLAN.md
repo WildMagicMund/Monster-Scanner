@@ -1,28 +1,53 @@
-# Creature Scanner (working name)
+# MonsterScanner
 
-## Core idea
-Scan real animals, plants and fungi to get monsters; collect and battle them. Creature looks and variety are the main attraction. Raising (Tamagotchi side) is secondary for now.
+The design doc in the Claude project ("MonsterScanner design doc.md") decides what the game should be. This file covers how it is built and what comes next.
 
 ## Constraints
-No money spent. Phone: Pixel 7. Testing mostly on PC. Web page hosted on GitHub Pages.
+No money spent. Phone: Pixel 7. Testing mostly on PC. Web page on GitHub Pages, files uploaded by hand. Real play starts on the phone once the game is mostly built.
 
 ## Files
-- index.html: the app
-- creatures.js: art engine, parts, types and species (one line per species, at the bottom)
-- species-vectors.bin: prepared species names for faster loading. Remake with the "Save species file" dev button after adding species
+- index.html: the page, scanning, looks tiers, collection screen, dev tools
+- save.js: stores the collection on the device, backup and restore
+- creatures.js: art engine, parts, elements and species (one line per species, at the bottom)
+- species-vectors.bin: prepared species names for faster loading. Remake it with the "Save species file" dev button after adding species
 
-## Status
-1. Scan test: working
-2. Monster maker: v4, generated pixel art. Wildness = rarity (Common 80%, Rare 17%, Mythic 3%)
-3. Next: save monsters in a collection with real-life journal entries
-4. Battling: on hold until the creatures feel right
+When a version changes, raise all of these together: the heading, `VERSION` and both `?v=` numbers in index.html, and `version` in save.js. The page shows a warning if save.js doesn't match.
 
-## Parked
-Eggs and breeding, plant items, AI names/descriptions, Pl@ntNet, habitats/seasons, trading codes.
+## Rules that protect the collection
+- A creature saves its finished look, not just its random seed. New parts, elements and odds can't change it. Better drawings do show up on it.
+- Never delete or rename a part, pattern, element or body in creatures.js once creatures may use it. A species' common name can change if its scientific name stays.
+- Looks tiers are saved as numbers 1 to 4, so their names can change at any time.
+- If the shape of a saved creature changes, raise FORMAT in save.js and add a step to upgrade().
+- Browser storage is shared by every site on wildmagicmund.github.io. The database is called "monsterscanner".
 
-## Next
-- Check the new batch on real scans (520 species)
-- Queued: scan 2 or 3 photos of the same thing and combine them
+## Looks tiers (looks only, never strength)
+| Tier | Things that differ from the real animal | Odds |
+|---|---|---|
+| Plain | 0 or 1 | 65% |
+| Unusual | 2 | 23% |
+| Bizarre (name not final) | 3 | 9% |
+| Fabled (name not final) | 4 or more | 3% |
+
+## Stages
+1. Collection, backup, looks tiers: built in v8, waiting to be tested
+2. Phone speed test page, plus the test-lab filter by animal group (needs creature-lab.html). Sonnet
+3. Dex, real-life rarity (Everyday, Uncommon, Rare), special reveal, first-find bonus, at-risk badge. Needs the current Ontario at-risk list. Split the species list into species.js. Sonnet
+4. Simple Haven: main four bouncing and blinking, big Scan button that opens the camera, photos queued to identify later. Sonnet
+5. One small grid fight with 4 or 5 body types and still pictures. Opus
+6. Emotes for bird and four-legged, three each, then plants, then the rest over time. Opus
+7. Duplicates: keep it or take a piece, whole-body paint (Sonnet), then single-part paint (Opus)
+
+After the fight test: expeditions first, then the rest of the design doc.
+
+## Known facts for the emotes stage
+- The engine zooms to fit each frame, so a creature shrinks when its wings open. Use one frame size for a whole animation.
+- Markings are placed by position in space, so they slide when a limb moves. Look them up at the limb's resting position.
+- Legs and folded bird wings aren't labelled. Ears, headgear, mouth, back, tail and wings can be labelled in buildRig.
+- Eyes are stamped on last, so blinks and eye expressions cost almost nothing.
+- Drawing works in a background worker.
+
+## Ideas for later
+Scan 2 or 3 photos of the same thing and combine them. Small element perks that are never simply stronger (Tide crosses water). Eggs and breeding, plant items, AI names and descriptions, Pl@ntNet, habitats and seasons, trading codes.
 
 ## Remove before sharing
 The "Dev tools" block in index.html.
