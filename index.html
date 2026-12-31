@@ -42,6 +42,17 @@
   dialog input[type=search]{width:100%;box-sizing:border-box}
   #laterList{display:flex;flex-wrap:wrap;gap:8px}
   #laterList img{display:block;width:96px;height:96px;object-fit:cover;border-radius:6px;margin-bottom:4px}
+  #yard{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:56px 8px 12px;border-radius:12px;
+        background:linear-gradient(#24384a 0 34%,#35603f 34%,#24432e)}
+  #yard button,#yard .spot{background:none;border:0;padding:4px;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+  #yard canvas{width:144px;height:144px;max-width:100%;object-fit:contain;image-rendering:pixelated}
+  #yard .spot::before{content:"";width:80px;height:22px;border-radius:50%;background:#0004;margin-bottom:8px}
+  #bigScan{display:block;width:100%;font-size:1.5rem;padding:22px;margin:14px 0;border-radius:99px}
+  #swapGrid{display:flex;flex-wrap:wrap;gap:8px;max-height:55vh;overflow:auto;justify-content:center}
+  #swapGrid button{width:112px;padding:6px 4px}
+  #swapGrid canvas{width:96px;height:96px}
+  @media (prefers-reduced-motion:no-preference){#yard canvas{animation:bob 1.6s ease-in-out infinite}}
+  @keyframes bob{50%{transform:translateY(-6px)}}
   .rare{border:2px solid #f2c14e!important;box-shadow:0 0 18px #f2c14e88}
   .banner{font-weight:bold;color:#f2c14e;margin:4px 0}
   @media (prefers-reduced-motion:no-preference){.rare{animation:glow 1.2s ease-in-out 3}}
@@ -57,15 +68,23 @@
 </style>
 </head>
 <body>
-<h1>Wildholt <small>v12</small></h1>
+<h1>Wildholt <small>v13</small></h1>
 <p id="warn" role="alert" hidden></p>
 <nav>
-  <button id="toScan" aria-current="page">Scan</button>
+  <button id="toHaven" aria-current="page">Haven</button>
+  <button id="toScan">Scan</button>
   <button id="toList">Collection</button>
   <button id="toDex">Dex</button>
 </nav>
 
-<main id="scanView">
+<main id="havenView">
+  <div id="yard"></div>
+  <button id="bigScan" class="go">Scan</button>
+  <p><button id="waitingBtn" hidden></button></p>
+  <p><small id="havenHint"></small></p>
+</main>
+
+<main id="scanView" hidden>
 <div id="drop">
   <label class="btn" id="camBtn">Take photo<input id="camera" type="file" accept="image/*" capture="environment" hidden></label>
   <label class="btn">Choose photo<input id="file" type="file" accept="image/*" hidden></label>
@@ -128,11 +147,11 @@
   <pre id="log"></pre>
 </details>
 
-<script src="creatures.js?v=12"></script>
-<script src="species.js?v=12"></script>
-<script src="save.js?v=12"></script>
+<script src="creatures.js?v=13"></script>
+<script src="species.js?v=13"></script>
+<script src="save.js?v=13"></script>
 <script type="module">
-const VERSION = 12;                 // must match the ?v= numbers above and the version in save.js
+const VERSION = 13;                 // must match the ?v= numbers above and the version in save.js
 const MODEL = 'jsteinshouer/trail-bingo-bioclip-onnx';
 const BASE = `https://huggingface.co/${MODEL}/resolve/main/`;
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -145,7 +164,7 @@ const log = text => $('log').textContent += text + '\n';
 
 // Catches a file that was not uploaded, or an old copy the browser held on to.
 const missing = typeof makeCreature === 'undefined' ? 'creatures.js' :
-  typeof PROTECTED === 'undefined' ? 'species.js' :
+  typeof PROTECTED === 'undefined' || typeof outOfSeason === 'undefined' ? 'species.js' :
   typeof Save === 'undefined' || Save.version !== VERSION ? 'save.js' : '';
 if (missing) {
   $('warn').textContent = `${missing} is missing or out of date. Upload it next to index.html, wait a minute, then press Ctrl+F5.`;
@@ -408,6 +427,7 @@ async function refreshLater() {
   laterUrls.forEach(u => URL.revokeObjectURL(u));
   laterUrls = [];
   $('later').hidden = !items.length;
+  refreshWaiting(items.length);
   $('laterList').replaceChildren(...items.map(item => {
     const url = URL.createObjectURL(item.blob);
     laterUrls.push(url);
@@ -518,7 +538,7 @@ function lookOf(m) {
   return { ...m.look, animal: now.name };
 }
 
-function portrait(m, size, blinks) {
+function portrait(m, size, blinks, every = 3500) {
   const cv = el('canvas', { width: size, height: size });
   cv.setAttribute('role', 'img');
   cv.setAttribute('aria-label', `${m.nick}, a ${m.look.types.join(' and ')} creature`);
@@ -532,7 +552,7 @@ function portrait(m, size, blinks) {
       if (!cv.isConnected) return clearInterval(timer);
       paint(frames.shut);
       setTimeout(() => paint(frames.open), 160);
-    }, 3500);
+    }, every);
   }
   return cv;
 }
@@ -625,13 +645,14 @@ const tiles = new Map();           // finished tiles, so each creature is drawn 
 let waiting = [], drawing = false;
 
 function go(view) {
-  for (const [name, tab] of [['scan', 'toScan'], ['list', 'toList'], ['dex', 'toDex']]) {
+  for (const [name, tab] of [['haven', 'toHaven'], ['scan', 'toScan'], ['list', 'toList'], ['dex', 'toDex']]) {
     $(`${name}View`).hidden = view !== name;
     $(tab).toggleAttribute('aria-current', false);
     if (view === name) $(tab).setAttribute('aria-current', 'page');
   }
   if (view === 'list') { listStatus(''); refresh(); }
   if (view === 'dex') refreshDex();
+  if (view === 'haven') refreshHaven();
 }
 
 async function updateCount() {
@@ -684,6 +705,74 @@ async function refresh() {
   }));
 }
 
+// ---------- The Haven: your four at home ----------
+const TEAM = 'wildholt-team';
+let team = [];                      // ids in yard order
+try { team = JSON.parse(localStorage.getItem(TEAM)) || []; } catch {}
+const saveTeam = () => { try { localStorage.setItem(TEAM, JSON.stringify(team)); } catch {} };
+const yardCache = new Map();        // drawn creatures, so coming back is instant
+let havenTurn = 0;
+
+// Keeps your picks in their spots and fills empty ones with the newest creatures.
+function fourFrom(list) {
+  const byId = new Map(list.map(m => [m.id, m]));
+  const four = Array.from({ length: 4 }, (_, i) => byId.get(team[i]) ?? null);
+  const spare = list.filter(m => !four.includes(m));
+  return four.map(m => m ?? spare.shift() ?? null);
+}
+
+async function refreshHaven() {
+  const turn = ++havenTurn;
+  let list;
+  try { list = await Save.all(); }
+  catch (e) { return $('havenHint').textContent = `Your creatures can't be opened here: ${e.message}`; }
+  if (turn !== havenTurn) return;
+  const four = fourFrom(list);
+  if (list.length) { team = four.map(m => m?.id ?? null); saveTeam(); }
+  $('havenHint').textContent = list.length ? 'Tap a creature to see it or swap it out.'
+    : 'Nobody lives here yet. Scan something and press Keep.';
+  // A blink timer stops if its picture is off the page, so forget those no longer shown.
+  const shown = new Set([...$('yard').querySelectorAll('canvas')]);
+  for (const [id, cv] of yardCache) if (!shown.has(cv) || !team.includes(id)) yardCache.delete(id);
+  const spots = four.map(m => m
+    ? el('button', { onclick: () => openCard(m, four.indexOf(m)) }, el('canvas', { width: 96, height: 96 }), el('span', {}, m.nick))
+    : el('div', { className: 'spot' }));
+  $('yard').replaceChildren(...spots);
+  // One at a time, so the Scan button stays responsive while they are drawn.
+  for (const [i, m] of four.entries()) {
+    if (!m) continue;
+    if (!yardCache.has(m.id)) await new Promise(ok => setTimeout(ok, 20));
+    if (turn !== havenTurn) return;
+    let cv = yardCache.get(m.id);
+    if (!cv) yardCache.set(m.id, cv = portrait(m, 96, true, 3100 + i * 470));
+    cv.style.animationDelay = `${-i * 0.4}s`;
+    spots[i].firstChild.replaceWith(cv);
+  }
+}
+
+async function openSwap(spot) {
+  const card = $('card');
+  const others = (await Save.all()).filter(m => !team.includes(m.id));
+  card.replaceChildren(el('h2', { id: 'cardName' }, 'Who comes out?'),
+    others.length
+      ? el('div', { id: 'swapGrid' }, ...others.map(m => el('button', { onclick: () => {
+          team[spot] = m.id; saveTeam(); card.close(); refreshHaven();
+        } }, portrait(m, 96), el('br'), m.nick)))
+      : el('p', {}, 'Everyone is already out. Keep more creatures to swap.'),
+    el('div', { className: 'row' }, el('button', { onclick: () => card.close() }, 'Close')));
+  card.scrollTop = 0;
+}
+
+function refreshViews() { updateCount(); refresh(); refreshHaven(); }
+
+async function refreshWaiting(n) {
+  $('waitingBtn').hidden = !n;
+  $('waitingBtn').textContent = `${n} photo${n === 1 ? '' : 's'} waiting to be identified`;
+}
+$('waitingBtn').onclick = () => { go('scan'); $('later').scrollIntoView(); };
+$('bigScan').onclick = () =>
+  $(matchMedia('(hover:hover) and (pointer:fine)').matches ? 'file' : 'camera').click();
+
 const plural = { mammal: 'Mammals', bird: 'Birds', reptile: 'Reptiles', amphibian: 'Amphibians', fish: 'Fish', insect: 'Insects',
   arachnid: 'Arachnids', 'other creepy-crawly': 'Other creepy-crawlies', plant: 'Plants', fungus: 'Fungi' };
 const longDate = iso => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'long' });
@@ -718,21 +807,21 @@ function openEntry(e) {
   card.scrollTop = 0;
 }
 
-function openCard(m) {
+function openCard(m, spot) {
   const card = $('card');
   const name = el('input', { value: m.nick, maxLength: 24 });
   name.setAttribute('aria-label', 'Name');
   const rename = async () => {
     const nick = name.value.trim();
     if (!nick || nick === m.nick) return card.close();
-    try { await Save.put({ ...m, nick }); card.close(); refresh(); }
+    try { await Save.put({ ...m, nick }); card.close(); refreshViews(); }
     catch (e) { note.textContent = `Could not save the name: ${e.message}`; }
   };
   name.onkeydown = e => { if (e.key === 'Enter') rename(); };
   const note = el('p', {});
   const release = el('button', { onclick: async () => {
     if (!confirm(`Release ${m.nick}? This can't be undone unless it's in a backup.`)) return;
-    try { await Save.remove([m.id]); card.close(); refresh(); listStatus(`${m.nick} was released.`); }
+    try { await Save.remove([m.id]); card.close(); refreshViews(); listStatus(`${m.nick} was released.`); }
     catch (e) { note.textContent = `Could not release: ${e.message}`; }
   } }, 'Release');
   const photoOk = isPhoto(m.photo);
@@ -742,12 +831,14 @@ function openCard(m) {
     ...speciesLine(m.species, m.sci),
     ...(photoOk ? [el('img', { src: m.photo, alt: `The photo ${m.nick} came from` })] : []),
     el('div', { className: 'row' }, name, el('button', { onclick: rename }, 'Rename')), note,
-    el('div', { className: 'row' }, el('button', { className: 'go', autofocus: true, onclick: () => card.close() }, 'Close'), release));
+    el('div', { className: 'row' }, el('button', { className: 'go', autofocus: true, onclick: () => card.close() }, 'Close'),
+      ...(spot === undefined ? [] : [el('button', { onclick: () => openSwap(spot) }, 'Swap out')]), release));
   card.showModal();
   card.scrollTop = 0;
 }
 $('card').onclose = () => $('card').replaceChildren();
 $('toScan').onclick = () => go('scan');
+$('toHaven').onclick = () => go('haven');
 $('toList').onclick = () => go('list');
 $('toDex').onclick = () => go('dex');
 
@@ -932,6 +1023,7 @@ $('wipeAllBtn').onclick = () => wipe(() => true, 'creature(s), including real on
 $('againBtn').onclick = () => scan(lastFile, waitingId);
 $('exportBtn').onclick = async () => {
   if (busy) return;
+  go('scan');
   busy = true;
   $('exportBtn').disabled = $('againBtn').disabled = $('fakeBtn').disabled = true;
   try {
@@ -951,13 +1043,14 @@ $('exportBtn').onclick = async () => {
   $('againBtn').disabled = !lastFile;
 };
 $('clearBtn').onclick = async () => {
+  go('scan');
   try { await caches.delete(CACHE); status('Deleted. Reload the page.'); }
   catch { status('Nothing to delete here.'); }
 };
 try { $('backend').value = localStorage.getItem('backend') || 'wasm'; } catch {}
 $('backend').onchange = () => { try { localStorage.setItem('backend', $('backend').value); } catch {} };
 refreshLater();
-Save.syncDex().catch(e => log(`Dex not available: ${e.message}`)).then(updateCount);
+Save.syncDex().catch(e => log(`Dex not available: ${e.message}`)).then(() => { updateCount(); refreshHaven(); });
 </script>
 </body>
 </html>

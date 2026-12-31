@@ -40,7 +40,7 @@ When a version changes, raise all of these together: the heading, `VERSION` and 
    First find: the Dex keeps your own photo for good, and the creature comes out at least Unusual. Unfound species stay hidden.
    Rarity is a judgement call. The badge follows Ontario Regulation 60/26 (checked Dec 31, 2026), which replaced the old at-risk list and has no "special concern" class, so snapping turtle has no badge. Flashier reveal effects wait for the visuals pass
 3b. Scanning help: built in v12. Lean toward common and in-season species (weights and season lists are judgement calls), search the list, up to 3 angles, identify later (database "wildholt-later", not in backups), miss log (localStorage, download from dev tools)
-4. Simple Haven: main four bouncing and blinking, big Scan button that opens the camera, photos queued to identify later. Sonnet
+4. Simple Haven: built in v13. Home screen with four creatures (newest by default, swap from their card; choice kept in localStorage "wildholt-team", not in backups), bounce and blink, big Scan button, count of photos waiting
 5. One small grid fight with 4 or 5 body types and still pictures. Opus
 6. Emotes for bird and four-legged, three each, then plants, then the rest over time. Opus
 7. Duplicates: keep it or take a piece, whole-body paint (Sonnet), then single-part paint (Opus)
