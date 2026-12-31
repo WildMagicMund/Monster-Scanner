@@ -32,7 +32,8 @@ When a version changes, raise all of these together: the heading, `VERSION` and 
 
 ## Stages
 1. Collection, backup, looks tiers: built in v8
-2. Phone speed test page, lab filter by group, Take photo button: built in v9, waiting for the phone results
+2. Phone speed test page, lab filter by group, Take photo button: done. Save photo button added in v10.
+   Pixel 7 results (v9): 96px 57 ms a frame, 128px 123 ms, 160px 172 ms; 24 frames take 1.4 to 4.1 s and 94 to 170 KB. Background drawing works. Use 96px in the Haven
 3. Dex, real-life rarity (Everyday, Uncommon, Rare), special reveal, first-find bonus, at-risk badge. Needs the current Ontario at-risk list. Split the species list into species.js. Sonnet
 4. Simple Haven: main four bouncing and blinking, big Scan button that opens the camera, photos queued to identify later. Sonnet
 5. One small grid fight with 4 or 5 body types and still pictures. Opus

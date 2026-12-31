@@ -41,7 +41,7 @@
 </style>
 </head>
 <body>
-<h1>MonsterScanner <small>v9</small></h1>
+<h1>MonsterScanner <small>v10</small></h1>
 <p id="warn" role="alert" hidden></p>
 <nav>
   <button id="toScan" aria-current="page">Scan</button>
@@ -56,6 +56,7 @@
 </div>
 <p id="status" role="status"></p>
 <img id="preview" alt="Your photo" hidden>
+<p><button id="savePhoto" hidden>Save photo to phone</button></p>
 <div id="choices"></div>
 <div id="monster" hidden></div>
 </main>
@@ -97,10 +98,10 @@
   <pre id="log"></pre>
 </details>
 
-<script src="creatures.js?v=9"></script>
-<script src="save.js?v=9"></script>
+<script src="creatures.js?v=10"></script>
+<script src="save.js?v=10"></script>
 <script type="module">
-const VERSION = 9;                 // must match the ?v= numbers above and the version in save.js
+const VERSION = 10;                 // must match the ?v= numbers above and the version in save.js
 const MODEL = 'jsteinshouer/trail-bingo-bioclip-onnx';
 const BASE = `https://huggingface.co/${MODEL}/resolve/main/`;
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -393,6 +394,7 @@ const testTag = m => m.test ? [el('span', { className: 'test' }, 'TEST')] : [];
 const fromText = m => `from: ${m.species}${m.sci ? ` (${m.sci})` : ''}`;
 
 let photo = null, lastResult = null, busyKeeping = false;
+let cameraFile = null;            // the last photo from Take photo, which the phone does not keep by itself
 
 async function showMonster(m) {
   const keep = el('button', { className: 'go' }, 'Keep');
@@ -557,6 +559,8 @@ async function scan(file) {
   if (!file.type.startsWith('image/')) return status('That is not an image.');
   busy = true; lastFile = file;
   go('scan');
+  $('savePhoto').hidden = file !== cameraFile;
+  $('savePhoto').textContent = 'Save photo to phone';
   $('againBtn').disabled = $('fakeBtn').disabled = true;
   $('choices').replaceChildren();
   $('monster').hidden = true;
@@ -583,7 +587,16 @@ async function scan(file) {
   }
 }
 
-$('file').onchange = $('camera').onchange = e => { scan(e.target.files[0]); e.target.value = ''; };
+$('file').onchange = e => { scan(e.target.files[0]); e.target.value = ''; };
+$('camera').onchange = e => { if (!busy) cameraFile = e.target.files[0]; scan(e.target.files[0]); e.target.value = ''; };
+$('savePhoto').onclick = () => {
+  const d = new Date(), two = n => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
+  const url = URL.createObjectURL(cameraFile);
+  el('a', { href: url, download: `monsterscanner-${stamp}.${cameraFile.type === 'image/png' ? 'png' : 'jpg'}` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  $('savePhoto').textContent = 'Saved to Downloads';
+};
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); scan(e.dataTransfer.files[0]); });
 addEventListener('paste', e => scan(e.clipboardData.files[0]));
@@ -598,6 +611,7 @@ $('fakeBtn').onclick = () => {
   go('scan');
   const rest = SPECIES.filter(s => s !== first && s.group === first.group).slice(0, 2);
   $('preview').hidden = true;
+  $('savePhoto').hidden = true;
   $('monster').hidden = true;
   show([{ ...first, p: 0.8 }, ...rest.map(s => ({ ...s, p: 0.05 }))], true);
 };
