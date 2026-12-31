@@ -10,14 +10,16 @@ No money spent. Phone: Pixel 7. Testing mostly on PC. Web page on GitHub Pages, 
 - save.js: stores the collection on the device, backup and restore
 - creature-lab.html: looks test page with a filter by animal group. Reads creatures.js
 - speed.html: times creature drawing on a device, for planning animation
-- creatures.js: art engine, parts, elements and species (one line per species, at the bottom)
+- creatures.js: art engine, parts and elements
+- species.js: the species list (one line per species), rarity lists and the protected-in-Ontario list
 - species-vectors.bin: prepared species names for faster loading. Remake it with the "Save species file" dev button after adding species
 
-When a version changes, raise all of these together: the heading, `VERSION` and both `?v=` numbers in index.html, and `version` in save.js. The page shows a warning if save.js doesn't match.
+When a version changes, raise all of these together: the heading, `VERSION` and every `?v=` number in index.html, `version` in save.js, and the `?v=` numbers in speed.html and creature-lab.html. The page shows a warning if save.js doesn't match.
 
 ## Rules that protect the collection
 - A creature saves its finished look, not just its random seed. New parts, elements and odds can't change it. Better drawings do show up on it.
 - Never delete or rename a part, pattern, element or body in creatures.js once creatures may use it. A species' common name can change if its scientific name stays.
+- The Dex is stored apart from the creatures and keyed by species name, so releasing a creature keeps its entry and photo.
 - Looks tiers are saved as numbers 1 to 4, so their names can change at any time.
 - If the shape of a saved creature changes, raise FORMAT in save.js and add a step to upgrade().
 - Browser storage is shared by every site on wildmagicmund.github.io. The database is called "monsterscanner".
@@ -34,7 +36,9 @@ When a version changes, raise all of these together: the heading, `VERSION` and 
 1. Collection, backup, looks tiers: built in v8
 2. Phone speed test page, lab filter by group, Take photo button: done. Save photo button added in v10.
    Pixel 7 results (v9): 96px 57 ms a frame, 128px 123 ms, 160px 172 ms; 24 frames take 1.4 to 4.1 s and 94 to 170 KB. Background drawing works. Use 96px in the Haven
-3. Dex, real-life rarity (Everyday, Uncommon, Rare), special reveal, first-find bonus, at-risk badge. Needs the current Ontario at-risk list. Split the species list into species.js. Sonnet
+3. Dex, real-life rarity, rare reveal, first-find bonus, protected badge, species.js: built in v11.
+   First find: the Dex keeps your own photo for good, and the creature comes out at least Unusual. Unfound species stay hidden.
+   Rarity is a judgement call. The badge follows Ontario Regulation 60/26 (checked Dec 31, 2026), which replaced the old at-risk list and has no "special concern" class, so snapping turtle has no badge. Flashier reveal effects wait for the visuals pass
 4. Simple Haven: main four bouncing and blinking, big Scan button that opens the camera, photos queued to identify later. Sonnet
 5. One small grid fight with 4 or 5 body types and still pictures. Opus
 6. Emotes for bird and four-legged, three each, then plants, then the rest over time. Opus

@@ -20,7 +20,8 @@
 <p id="status" role="status"></p>
 <div id="pics"></div>
 <textarea id="out" readonly aria-label="Results"></textarea>
-<script src="creatures.js?v=9"></script>
+<script src="creatures.js?v=11"></script>
+<script src="species.js?v=11"></script>
 <script>
 const $ = id => document.getElementById(id);
 const FRAMES = 24, COUNT = 24, SIZES = [96, 128, 160];
@@ -42,7 +43,7 @@ async function pngSize(img) {
 // The same drawing done in the background, the way the game would do it.
 function background(names, size) {
   return new Promise((ok, fail) => {
-    const src = `importScripts(${JSON.stringify(new URL('creatures.js?v=9', location.href).href)});
+    const src = `importScripts(${['creatures.js?v=11', 'species.js?v=11'].map(f => JSON.stringify(new URL(f, location.href).href))});
       onmessage = e => { const t = performance.now();
         for (const n of e.data.names) drawCreature(makeCreature(n, 'speed', {}, 1), { size: e.data.size });
         postMessage((performance.now() - t) / e.data.names.length); };`;
@@ -93,7 +94,7 @@ $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('out').value); $('copy').textContent = 'Copied'; }
   catch { $('out').select(); $('copy').textContent = 'Selected: copy it yourself'; }
 };
-if (typeof SPECIES === 'undefined') { $('status').textContent = 'creatures.js is missing. Upload it next to this page.'; $('run').disabled = true; }
+if (typeof PROTECTED === 'undefined') { $('status').textContent = 'creatures.js or species.js is missing. Upload both next to this page.'; $('run').disabled = true; }
 </script>
 </body>
 </html>

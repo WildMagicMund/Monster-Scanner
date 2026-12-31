@@ -37,15 +37,27 @@
   dialog canvas{display:block;margin:auto;width:100%;max-width:280px;image-rendering:pixelated}
   dialog input{font:inherit;padding:10px;border-radius:8px;border:1px solid #4d7a5c;background:#14201a;color:inherit;min-width:0;flex:1}
   dialog img{max-width:100%;max-height:200px;border-radius:8px;display:block;margin:8px auto}
+  .rare{border:2px solid #f2c14e!important;box-shadow:0 0 18px #f2c14e88}
+  .banner{font-weight:bold;color:#f2c14e;margin:4px 0}
+  @media (prefers-reduced-motion:no-preference){.rare{animation:glow 1.2s ease-in-out 3}}
+  @keyframes glow{50%{box-shadow:0 0 36px #f2c14e}}
+  .r2{color:#8fc8ff}.r3{color:#f2c14e;font-weight:bold}
+  .risk{display:inline-block;padding:1px 8px;border-radius:4px;border:1px solid #e08a7a;color:#ffb4a6;font-size:13px}
+  #dexGroups h3{font-size:1rem;margin:16px 0 6px}
+  #dexGroups .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+  #dexGroups button{padding:6px 4px;line-height:1.3;overflow-wrap:anywhere}
+  #dexGroups img,.nophoto{display:block;width:96px;height:96px;object-fit:cover;border-radius:6px;margin:0 auto 4px}
+  .nophoto{line-height:96px;background:#14201a;color:#9db8a5;font-size:12px}
   #warn{background:#7a2f26;color:#fff;padding:12px;border-radius:8px}
 </style>
 </head>
 <body>
-<h1>MonsterScanner <small>v10</small></h1>
+<h1>MonsterScanner <small>v11</small></h1>
 <p id="warn" role="alert" hidden></p>
 <nav>
   <button id="toScan" aria-current="page">Scan</button>
   <button id="toList">Collection</button>
+  <button id="toDex">Dex</button>
 </nav>
 
 <main id="scanView">
@@ -73,6 +85,13 @@
   <small>Your collection lives only in this browser on this device. A backup is one file with every creature and photo. Restoring adds what's missing and never deletes or changes what's here.</small>
 </main>
 
+<main id="dexView" hidden>
+  <p id="dexCount"></p>
+  <div id="dexGroups"></div>
+  <p id="dexStatus" role="status"></p>
+  <small>Each species you keep is stamped here with your first photo of it, even if you later release the creature. Species you haven't found stay a surprise.</small>
+</main>
+
 <dialog id="card" aria-labelledby="cardName"></dialog>
 
 <details id="dev" open>
@@ -98,10 +117,11 @@
   <pre id="log"></pre>
 </details>
 
-<script src="creatures.js?v=10"></script>
-<script src="save.js?v=10"></script>
+<script src="creatures.js?v=11"></script>
+<script src="species.js?v=11"></script>
+<script src="save.js?v=11"></script>
 <script type="module">
-const VERSION = 10;                 // must match the ?v= numbers above and the version in save.js
+const VERSION = 11;                 // must match the ?v= numbers above and the version in save.js
 const MODEL = 'jsteinshouer/trail-bingo-bioclip-onnx';
 const BASE = `https://huggingface.co/${MODEL}/resolve/main/`;
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -113,7 +133,8 @@ const status = text => $('status').textContent = text;
 const log = text => $('log').textContent += text + '\n';
 
 // Catches a file that was not uploaded, or an old copy the browser held on to.
-const missing = typeof SPECIES === 'undefined' ? 'creatures.js' :
+const missing = typeof makeCreature === 'undefined' ? 'creatures.js' :
+  typeof PROTECTED === 'undefined' ? 'species.js' :
   typeof Save === 'undefined' || Save.version !== VERSION ? 'save.js' : '';
 if (missing) {
   $('warn').textContent = `${missing} is missing or out of date. Upload it next to index.html, wait a minute, then press Ctrl+F5.`;
@@ -311,13 +332,14 @@ function rollTier(luck) {
   return 1;
 }
 
-function makeMonster(result, photo) {
+// A first find comes out at least Unusual.
+function makeMonster(result, photo, first = false) {
   const seed = photo?.seed ?? Math.random().toString(36).slice(2);
   const roll = rngFrom(`${result.sci || result.group}|${seed}`);
   // "Some kind of bird" borrows the look of one of the birds.
   const drawn = result.sci ? result : roll.pick(SPECIES.filter(s => s.group === result.group));
   const luck = roll(), forced = +$('tier').value;
-  const tier = forced || rollTier(luck);
+  const tier = forced || Math.max(rollTier(luck), first ? 2 : 1);
   const nick = roll.pick(['Bo','Zi','Mo','Pip','Ru','Ta','Nib','Vex','Lu','Gru','Fen','Kip']) +
                roll.pick(['bit','mo','zle','nok','pup','rax','dle','wig','ssa','gon']);
   // Everything needed to draw it again goes in "look", so later changes to the odds or lists can't alter it.
@@ -390,21 +412,45 @@ const typeTags = m => m.look.types.map(t => {
   tag.style.background = TYPES[t]?.c ?? '#555';
   return tag;
 });
+// A saved name may since have been renamed; the scientific name still finds it.
+const speciesOf = e => SPECIES.find(s => s.name === e.name) ?? SPECIES.find(s => s.sci === e.sci);
+function speciesLine(name, sci) {
+  const s = speciesOf({ name, sci });
+  if (!s || !sci) return [];
+  return [el('p', {}, el('span', { className: `r${s.rarity}` }, RARITY_NAMES[s.rarity]), ' ',
+    ...(s.atRisk ? [el('span', { className: 'risk' }, `Protected in Ontario: ${s.atRisk}`)] : []))];
+}
+// New means no dex entry yet. A test entry does not spoil the first real find.
+async function isNewSpecies(name, sci, test) {
+  const e = (await Save.dex()).find(d => speciesOf(d)?.name === name);
+  return !e || (e.test && !test);
+}
 const testTag = m => m.test ? [el('span', { className: 'test' }, 'TEST')] : [];
 const fromText = m => `from: ${m.species}${m.sci ? ` (${m.sci})` : ''}`;
 
 let photo = null, lastResult = null, busyKeeping = false;
 let cameraFile = null;            // the last photo from Take photo, which the phone does not keep by itself
 
-async function showMonster(m) {
-  const keep = el('button', { className: 'go' }, 'Keep');
+async function showMonster(m, first) {
+  // The same photo can only be kept once, so show the creature it already made.
+  if (m.print && !m.test) {
+    const twin = (await Save.all().catch(() => [])).find(c => c.print === m.print && c.sci === m.sci && !c.test);
+    if (twin) m = twin;
+  }
+  const saved = (await Save.all().catch(() => [])).some(c => c.id === m.id);
+  const rarity = m.sci ? speciesOf({ name: m.species, sci: m.sci })?.rarity : 0;
+  const news = el('p', { className: 'banner' },
+    saved ? '' : [rarity === 3 ? 'RARE FIND!' : '', first ? 'New species!' : ''].filter(Boolean).join(' '));
+  const keep = el('button', { className: 'go', disabled: saved }, saved ? `Already kept as ${m.nick}` : 'Keep');
+  const hint = el('p', {}, el('small', {}, first && !saved ? 'Press Keep to stamp it in your Dex with your photo.' : ''));
   keep.onclick = async () => {
     if (busyKeeping) return;
     busyKeeping = keep.disabled = true;
     try {
-      await Save.put(m);
+      const added = await Save.keep(m);
       keep.textContent = 'Kept';
-      status(`${m.nick} joined your collection.`);
+      hint.textContent = '';
+      status(`${m.nick} joined your collection.${added ? ' New Dex entry!' : ''}`);
       log(`Saves protected from automatic clean-up: ${await Save.protect() ? 'yes' : 'no'}`);
     } catch (e) {
       keep.disabled = false;
@@ -413,20 +459,22 @@ async function showMonster(m) {
     busyKeeping = false;
     updateCount();
   };
-  $('monster').replaceChildren(portrait(m, 160, true), el('h2', {}, m.nick),
+  $('monster').className = !saved && rarity === 3 ? 'rare' : '';
+  $('monster').replaceChildren(news, portrait(m, 160, true), el('h2', {}, m.nick),
     el('p', {}, ...typeTags(m), ` ${tierName(m.tier)} `, ...testTag(m)),
-    el('p', {}, el('small', {}, fromText(m))), keep);
+    el('p', {}, el('small', {}, fromText(m))), ...speciesLine(m.species, m.sci), keep, hint);
   $('monster').hidden = false;
-  // The same photo always makes the same creature, so it can only be kept once.
-  if (m.print && !m.test) {
-    const twin = (await Save.all().catch(() => [])).find(c => c.print === m.print && c.sci === m.sci && !c.test);
-    if (twin && !keep.disabled) { keep.disabled = true; keep.textContent = `Already kept as ${twin.nick}`; }
-  }
 }
 
-function hatch(result, fromPhoto, message) {
-  const m = makeMonster(result, fromPhoto);
-  showMonster(m);
+let hatching = 0;                  // only the newest scan or reroll gets shown
+async function hatch(result, fromPhoto, message) {
+  const turn = ++hatching;
+  let first = false;
+  try { first = !!result.sci && await isNewSpecies(result.name, result.sci, !fromPhoto); }
+  catch (e) { log(`Dex not available: ${e.message}`); }
+  if (turn !== hatching) return;
+  const m = makeMonster(result, fromPhoto, first);
+  await showMonster(m, first);
   status(message(m));
   log(`Creature: ${m.nick}, ${tierName(m.tier)} (${changes(m.look)} changes), ${m.look.animal}, ${m.look.types.join('/')}, seed ${m.look.seed}`);
 }
@@ -445,16 +493,20 @@ const tiles = new Map();           // finished tiles, so each creature is drawn 
 let waiting = [], drawing = false;
 
 function go(view) {
-  $('scanView').hidden = view !== 'scan';
-  $('listView').hidden = view !== 'list';
-  $('toScan').toggleAttribute('aria-current', false);
-  $('toList').toggleAttribute('aria-current', false);
-  $(view === 'scan' ? 'toScan' : 'toList').setAttribute('aria-current', 'page');
+  for (const [name, tab] of [['scan', 'toScan'], ['list', 'toList'], ['dex', 'toDex']]) {
+    $(`${name}View`).hidden = view !== name;
+    $(tab).toggleAttribute('aria-current', false);
+    if (view === name) $(tab).setAttribute('aria-current', 'page');
+  }
   if (view === 'list') { listStatus(''); refresh(); }
+  if (view === 'dex') refreshDex();
 }
 
 async function updateCount() {
-  try { $('toList').textContent = `Collection (${(await Save.all()).length})`; }
+  try {
+    $('toList').textContent = `Collection (${(await Save.all()).length})`;
+    $('toDex').textContent = `Dex (${(await Save.dex()).length})`;
+  }
   catch (e) { log(`Collection not available: ${e.message}`); }
 }
 
@@ -479,7 +531,7 @@ async function refresh() {
   let list;
   try { list = await Save.all(); }
   catch (e) { return listStatus(`Your collection can't be opened here: ${e.message}`); }
-  $('toList').textContent = `Collection (${list.length})`;
+  updateCount();
   const tests = list.filter(m => m.test).length;
   $('count').textContent = list.length
     ? `${list.length} creature${list.length === 1 ? '' : 's'}${tests ? `, ${tests} of them TEST` : ''}`
@@ -500,6 +552,40 @@ async function refresh() {
   }));
 }
 
+const plural = { mammal: 'Mammals', bird: 'Birds', reptile: 'Reptiles', amphibian: 'Amphibians', fish: 'Fish', insect: 'Insects',
+  arachnid: 'Arachnids', 'other creepy-crawly': 'Other creepy-crawlies', plant: 'Plants', fungus: 'Fungi' };
+const longDate = iso => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'long' });
+const isPhoto = p => typeof p === 'string' && p.startsWith('data:image/');
+
+async function refreshDex() {
+  let entries;
+  try { entries = await Save.dex(); }
+  catch (e) { return $('dexStatus').textContent = `Your Dex can't be opened here: ${e.message}`; }
+  $('toDex').textContent = `Dex (${entries.length})`;
+  const tests = entries.filter(e => e.test).length;
+  $('dexCount').textContent = `${entries.length} of ${SPECIES.length} species found${tests ? `, ${tests} of them TEST` : ''}`;
+  $('dexGroups').replaceChildren(...[...new Set(SPECIES.map(s => s.group))].map(g => {
+    const mine = entries.filter(e => speciesOf(e)?.group === g).sort((a, b) => b.found.localeCompare(a.found));
+    return el('section', {}, el('h3', {}, `${plural[g] ?? g}: ${mine.length} of ${SPECIES.filter(s => s.group === g).length}`),
+      el('div', { className: 'tiles' }, ...mine.map(e => {
+        const s = speciesOf(e);
+        return el('button', { className: s.rarity === 3 ? 'rare' : '', onclick: () => openEntry(e) },
+          isPhoto(e.photo) ? el('img', { src: e.photo, alt: '', loading: 'lazy' }) : el('span', { className: 'nophoto' }, 'no photo'),
+          el('span', {}, s.name), el('br'), el('small', { className: `r${s.rarity}` }, RARITY_NAMES[s.rarity]), ' ', ...testTag(e));
+      })));
+  }));
+}
+
+function openEntry(e) {
+  const card = $('card'), s = speciesOf(e);
+  card.replaceChildren(el('h2', { id: 'cardName' }, s.name), el('p', {}, el('small', {}, s.sci)),
+    isPhoto(e.photo) ? el('img', { src: e.photo, alt: `Your first photo of a ${s.name}` }) : el('p', {}, el('small', {}, 'No photo: this was a fake scan.')),
+    ...speciesLine(s.name, s.sci), el('p', {}, `First found ${longDate(e.found)}`, ' ', ...testTag(e)),
+    el('div', { className: 'row' }, el('button', { className: 'go', autofocus: true, onclick: () => card.close() }, 'Close')));
+  card.showModal();
+  card.scrollTop = 0;
+}
+
 function openCard(m) {
   const card = $('card');
   const name = el('input', { value: m.nick, maxLength: 24 });
@@ -517,10 +603,11 @@ function openCard(m) {
     try { await Save.remove([m.id]); card.close(); refresh(); listStatus(`${m.nick} was released.`); }
     catch (e) { note.textContent = `Could not release: ${e.message}`; }
   } }, 'Release');
-  const photoOk = typeof m.photo === 'string' && m.photo.startsWith('data:image/');
+  const photoOk = isPhoto(m.photo);
   card.replaceChildren(portrait(m, 160, true), el('h2', { id: 'cardName' }, m.nick),
     el('p', {}, ...typeTags(m), ` ${tierName(m.tier)} `, ...testTag(m)),
-    el('p', {}, el('small', {}, fromText(m), el('br'), `found: ${new Date(m.found).toLocaleDateString(undefined, { dateStyle: 'long' })}`)),
+    el('p', {}, el('small', {}, fromText(m), el('br'), `found: ${longDate(m.found)}`)),
+    ...speciesLine(m.species, m.sci),
     ...(photoOk ? [el('img', { src: m.photo, alt: `The photo ${m.nick} came from` })] : []),
     el('div', { className: 'row' }, name, el('button', { onclick: rename }, 'Rename')), note,
     el('div', { className: 'row' }, el('button', { className: 'go', autofocus: true, onclick: () => card.close() }, 'Close'), release));
@@ -530,16 +617,17 @@ function openCard(m) {
 $('card').onclose = () => $('card').replaceChildren();
 $('toScan').onclick = () => go('scan');
 $('toList').onclick = () => go('list');
+$('toDex').onclick = () => go('dex');
 
 $('backupBtn').onclick = async () => {
   try {
-    const { count, blob } = await Save.backup();
-    if (!count) return listStatus('There is nothing to back up yet.');
+    const { count, species, blob } = await Save.backup();
+    if (!count && !species) return listStatus('There is nothing to back up yet.');
     const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
     const url = URL.createObjectURL(blob);
     el('a', { href: url, download: `monsterscanner-backup-${day}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    listStatus(`Backed up ${count} creature${count === 1 ? '' : 's'}. Check your Downloads folder.`);
+    listStatus(`Backed up ${count} creature${count === 1 ? '' : 's'} and ${species} Dex entr${species === 1 ? 'y' : 'ies'}. Check your Downloads folder.`);
   } catch (e) { listStatus(`Could not back up: ${e.message}`); }
 };
 $('restoreBtn').onclick = () => $('restoreFile').click();
@@ -618,22 +706,29 @@ $('fakeBtn').onclick = () => {
 $('rerollBtn').onclick = () => { go('scan'); hatch(lastResult, null, m => `Rerolled: ${m.nick}`); };
 $('fillBtn').onclick = async () => {
   try {
-    for (let i = 0; i < 10; i++) await Save.put(makeMonster(SPECIES[Math.floor(Math.random() * SPECIES.length)], null));
+    for (let i = 0; i < 10; i++) {
+      const s = SPECIES[Math.floor(Math.random() * SPECIES.length)];
+      await Save.keep(makeMonster(s, null, await isNewSpecies(s.name, s.sci, true)));
+    }
   } catch (e) { return status(`Could not save: ${e.message}`); }
   go('list');
 };
+// Releasing one creature keeps its Dex entry. These dev buttons clear matching entries too.
 async function wipe(which, label) {
   try {
     const ids = (await Save.all()).filter(which).map(m => m.id);
-    if (!ids.length) { go('list'); return listStatus('Nothing to delete.'); }
-    if (!confirm(`Delete ${ids.length} ${label}? This can't be undone.`)) return;
+    const names = (await Save.dex()).filter(which).map(e => e.name);
+    if (!ids.length && !names.length) { go('list'); return listStatus('Nothing to delete.'); }
+    if (!confirm(`Delete ${ids.length} ${label} and ${names.length} Dex entries? This can't be undone.`)) return;
     await Save.remove(ids);
+    await Save.removeDex(names);
+    await Save.syncDex();      // a real creature of the same species still counts
     go('list');
     listStatus(`Deleted ${ids.length}.`);
   } catch (e) { status(`Could not delete: ${e.message}`); }
 }
 $('wipeTestsBtn').onclick = () => wipe(m => m.test, 'TEST creature(s)');
-$('wipeAllBtn').onclick = () => wipe(() => true, 'creature(s), including real ones');
+$('wipeAllBtn').onclick = () => wipe(() => true, 'creature(s), including real ones,');
 $('againBtn').onclick = () => scan(lastFile);
 $('exportBtn').onclick = async () => {
   if (busy) return;
@@ -661,7 +756,7 @@ $('clearBtn').onclick = async () => {
 };
 try { $('backend').value = localStorage.getItem('backend') || 'wasm'; } catch {}
 $('backend').onchange = () => { try { localStorage.setItem('backend', $('backend').value); } catch {} };
-updateCount();
+Save.syncDex().catch(e => log(`Dex not available: ${e.message}`)).then(updateCount);
 </script>
 </body>
 </html>
