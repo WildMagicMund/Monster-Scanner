@@ -8,6 +8,8 @@ No money spent. Phone: Pixel 7. Testing mostly on PC. Web page on GitHub Pages, 
 ## Files
 - index.html: the page, scanning, looks tiers, collection screen, dev tools
 - save.js: stores the collection on the device, backup and restore
+- creature-lab.html: looks test page with a filter by animal group. Reads creatures.js
+- speed.html: times creature drawing on a device, for planning animation
 - creatures.js: art engine, parts, elements and species (one line per species, at the bottom)
 - species-vectors.bin: prepared species names for faster loading. Remake it with the "Save species file" dev button after adding species
 
@@ -25,12 +27,12 @@ When a version changes, raise all of these together: the heading, `VERSION` and 
 |---|---|---|
 | Plain | 0 or 1 | 65% |
 | Unusual | 2 | 23% |
-| Bizarre (name not final) | 3 | 9% |
-| Fabled (name not final) | 4 or more | 3% |
+| Bizarre | 3 | 9% |
+| Fabled | 4 or more | 3% |
 
 ## Stages
-1. Collection, backup, looks tiers: built in v8, waiting to be tested
-2. Phone speed test page, plus the test-lab filter by animal group (needs creature-lab.html). Sonnet
+1. Collection, backup, looks tiers: built in v8
+2. Phone speed test page, lab filter by group, Take photo button: built in v9, waiting for the phone results
 3. Dex, real-life rarity (Everyday, Uncommon, Rare), special reveal, first-find bonus, at-risk badge. Needs the current Ontario at-risk list. Split the species list into species.js. Sonnet
 4. Simple Haven: main four bouncing and blinking, big Scan button that opens the camera, photos queued to identify later. Sonnet
 5. One small grid fight with 4 or 5 body types and still pictures. Opus

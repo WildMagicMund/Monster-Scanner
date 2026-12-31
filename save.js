@@ -1,6 +1,6 @@
 // Saving: keeps the collection on this device and makes backups. Used by index.html.
 const Save = (() => {
-  const version = 8;               // must match VERSION in index.html
+  const version = 9;               // must match VERSION in index.html
   const FORMAT = 1;                // goes up only when the shape of a saved creature changes
   const APP = 'MonsterScanner';
   let opening;

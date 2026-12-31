@@ -22,6 +22,8 @@
   .tag{display:inline-block;padding:1px 9px;border-radius:99px;margin:0 3px;color:#fff;text-shadow:0 1px 2px #000a;font-size:14px}
   #monster h2{margin:4px 0}
   [hidden]{display:none!important}
+  a{color:#8fd8a8}
+  @media (hover:hover) and (pointer:fine){#camBtn{display:none}}
   nav{display:flex;gap:8px;margin:12px 0}
   nav button{flex:1}
   nav [aria-current=page],.go{background:#3c8a58}
@@ -39,7 +41,7 @@
 </style>
 </head>
 <body>
-<h1>MonsterScanner <small>v8</small></h1>
+<h1>MonsterScanner <small>v9</small></h1>
 <p id="warn" role="alert" hidden></p>
 <nav>
   <button id="toScan" aria-current="page">Scan</button>
@@ -48,7 +50,8 @@
 
 <main id="scanView">
 <div id="drop">
-  <label class="btn">Take or choose a photo<input id="file" type="file" accept="image/*" hidden></label>
+  <label class="btn" id="camBtn">Take photo<input id="camera" type="file" accept="image/*" capture="environment" hidden></label>
+  <label class="btn">Choose photo<input id="file" type="file" accept="image/*" hidden></label>
   <p><small>On PC you can also drag a picture here, or paste one with Ctrl+V.</small></p>
 </div>
 <p id="status" role="status"></p>
@@ -73,6 +76,7 @@
 
 <details id="dev" open>
   <summary>Dev tools (temporary)</summary>
+  <div><a href="creature-lab.html">Creature lab</a> · <a href="speed.html">Phone speed test</a></div>
   <div>
     <select id="fakeSpecies"></select>
     <button id="fakeBtn">Fake scan</button><br>
@@ -93,10 +97,10 @@
   <pre id="log"></pre>
 </details>
 
-<script src="creatures.js?v=8"></script>
-<script src="save.js?v=8"></script>
+<script src="creatures.js?v=9"></script>
+<script src="save.js?v=9"></script>
 <script type="module">
-const VERSION = 8;                 // must match the ?v= numbers above and the version in save.js
+const VERSION = 9;                 // must match the ?v= numbers above and the version in save.js
 const MODEL = 'jsteinshouer/trail-bingo-bioclip-onnx';
 const BASE = `https://huggingface.co/${MODEL}/resolve/main/`;
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -579,7 +583,7 @@ async function scan(file) {
   }
 }
 
-$('file').onchange = e => { scan(e.target.files[0]); e.target.value = ''; };
+$('file').onchange = $('camera').onchange = e => { scan(e.target.files[0]); e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); scan(e.dataTransfer.files[0]); });
 addEventListener('paste', e => scan(e.clipboardData.files[0]));
