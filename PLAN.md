@@ -1,4 +1,4 @@
-# MonsterScanner
+# Wildholt (was MonsterScanner)
 
 The design doc in the Claude project ("MonsterScanner design doc.md") decides what the game should be. This file covers how it is built and what comes next.
 
@@ -22,7 +22,7 @@ When a version changes, raise all of these together: the heading, `VERSION` and 
 - The Dex is stored apart from the creatures and keyed by species name, so releasing a creature keeps its entry and photo.
 - Looks tiers are saved as numbers 1 to 4, so their names can change at any time.
 - If the shape of a saved creature changes, raise FORMAT in save.js and add a step to upgrade().
-- Browser storage is shared by every site on wildmagicmund.github.io. The database is called "monsterscanner".
+- Browser storage is shared by every site on wildmagicmund.github.io. The database is called "monsterscanner". Do not rename it, or the backup "app" name "MonsterScanner", with the title.
 
 ## Looks tiers (looks only, never strength)
 | Tier | Things that differ from the real animal | Odds |
@@ -39,6 +39,7 @@ When a version changes, raise all of these together: the heading, `VERSION` and 
 3. Dex, real-life rarity, rare reveal, first-find bonus, protected badge, species.js: built in v11.
    First find: the Dex keeps your own photo for good, and the creature comes out at least Unusual. Unfound species stay hidden.
    Rarity is a judgement call. The badge follows Ontario Regulation 60/26 (checked Dec 31, 2026), which replaced the old at-risk list and has no "special concern" class, so snapping turtle has no badge. Flashier reveal effects wait for the visuals pass
+3b. Scanning help: built in v12. Lean toward common and in-season species (weights and season lists are judgement calls), search the list, up to 3 angles, identify later (database "wildholt-later", not in backups), miss log (localStorage, download from dev tools)
 4. Simple Haven: main four bouncing and blinking, big Scan button that opens the camera, photos queued to identify later. Sonnet
 5. One small grid fight with 4 or 5 body types and still pictures. Opus
 6. Emotes for bird and four-legged, three each, then plants, then the rest over time. Opus
@@ -54,7 +55,11 @@ After the fight test: expeditions first, then the rest of the design doc.
 - Drawing works in a background worker.
 
 ## Ideas for later
-Scan 2 or 3 photos of the same thing and combine them. Small element perks that are never simply stronger (Tide crosses water). Eggs and breeding, plant items, AI names and descriptions, Pl@ntNet, habitats and seasons, trading codes.
+Small element perks that are never simply stronger (Tide crosses water). Eggs and breeding, plant items, AI names and descriptions, habitats and seasons, trading codes.
 
 ## Remove before sharing
 The "Dev tools" block in index.html.
+
+## Queued after v12 is tested on real photos
+1. Pl@ntNet for plants (free key pasted into a settings box, never into the code), with looks built from the plant family and a few new plant shapes. Opus
+2. WingCLIP as a second opinion for birds (CC BY-NC 4.0, non-commercial only; no "not a bird" answer). Test on the phone. Opus

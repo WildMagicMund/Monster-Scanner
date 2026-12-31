@@ -1,6 +1,6 @@
 // Saving: keeps the collection on this device and makes backups. Used by index.html.
 const Save = (() => {
-  const version = 11;               // must match VERSION in index.html
+  const version = 12;               // must match VERSION in index.html
   const FORMAT = 1;                // goes up only when the shape of a saved creature changes
   const APP = 'MonsterScanner';
   let opening;
@@ -81,8 +81,8 @@ const Save = (() => {
   // Adds what is missing. Creatures already here are left exactly as they are.
   async function restore(text) {
     let file;
-    try { file = JSON.parse(text); } catch { throw new Error('That file is not a MonsterScanner backup.'); }
-    if (file?.app !== APP || !Array.isArray(file.creatures)) throw new Error('That file is not a MonsterScanner backup.');
+    try { file = JSON.parse(text); } catch { throw new Error('That file is not a Wildholt backup.'); }
+    if (file?.app !== APP || !Array.isArray(file.creatures)) throw new Error('That file is not a Wildholt backup.');
     if (file.format > FORMAT) throw new Error('That backup is from a newer version of the game. Update the game first.');
     const here = new Set((await all()).map(c => c.id));
     const good = file.creatures.filter(usable), fresh = good.filter(c => !here.has(c.id));

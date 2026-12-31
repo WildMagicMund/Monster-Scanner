@@ -634,3 +634,28 @@ for (const s of SPECIES) {
   s.rarity = RARE.includes(s.name) ? 3 : UNCOMMON.includes(s.name) ? 2 : 1;
   s.atRisk = PROTECTED[s.name] ?? null;
 }
+
+/* ===== WHEN THINGS ARE AROUND near Kitchener. Another judgement call, used only to nudge scan guesses.
+   Months are 0 (January) to 11. Pets, house pests and zoo animals that show up all year are left alone. */
+const COLD = [10, 11, 0, 1, 2];                  // November to March
+const INDOORS = [
+  'House fly', 'Silverfish', 'American cockroach', 'Asian lady beetle', 'Seven-spotted lady beetle', 'Black carpenter ant', 'Boxelder bug', 'Brown marmorated stink bug', 'Flea', 'Silkworm', 'Atlas moth', 'Blue morpho butterfly', 'Goliath beetle', 'Rhinoceros beetle', 'Leafcutter ant', 'Walking stick',
+  'Giant house spider', 'Cellar spider', 'Zebra jumping spider', 'Tarantula', 'Emperor scorpion',
+  'Red-eared slider', 'Ball python', 'Corn snake', 'King cobra', 'Rattlesnake', 'Leopard gecko', 'Bearded dragon', 'Green iguana', 'Veiled chameleon', 'American alligator', 'Komodo dragon', 'Green sea turtle',
+  'Poison dart frog', 'Fire salamander', 'Axolotl', 'Mudpuppy',
+];
+const SEASONS = [   // [months it is unlikely, names]
+  [[11, 0, 1], ['Eastern chipmunk', 'Groundhog', 'Little brown bat', 'Big brown bat', 'Hoary bat', 'Meadow jumping mouse']],
+  [COLD, ['American robin', 'Baltimore oriole', 'Belted kingfisher', 'Red-winged blackbird', 'Common grackle', 'Wood duck', 'Common loon', 'Double-crested cormorant', 'Killdeer', 'Great blue heron', 'Turkey vulture', 'Ruby-throated hummingbird', 'Eastern bluebird', 'Scarlet tanager', 'Indigo bunting', 'Song sparrow', 'Chipping sparrow', 'Yellow warbler', 'House wren', 'Brown-headed cowbird', 'Barn swallow', 'Chimney swift', 'Northern flicker', 'Yellow-bellied sapsucker', 'Gray catbird', 'Brown thrasher', 'American coot', 'Osprey', 'Green heron', 'Black-crowned night heron', 'Sandhill crane', 'Spotted sandpiper', 'American woodcock', 'American white pelican', 'Common tern', 'Pied-billed grebe', 'Common nighthawk', 'Eastern phoebe', 'Eastern kingbird', 'Red-eyed vireo', 'Black-billed cuckoo', 'Virginia rail', 'Eastern meadowlark']],
+  [[4, 5, 6, 7, 8], ['Snowy owl', 'Northern shrike']],
+  [[5, 6, 7, 8], ['Common goldeneye']],
+  [COLD, ['Grove snail', 'Leopard slug', 'Slug', 'Dusky slug', 'Forest snail', 'Earthworm', 'Millipede', 'Stone centipede', 'Leech', 'Crayfish']],
+  [COLD, ['Dandelion', 'White clover', 'Purple coneflower', 'Trillium', 'Canada goldenrod', 'Broadleaf plantain', 'Venus flytrap', 'Poison ivy', 'Ostrich fern', 'Sensitive fern', 'Purple loosestrife', 'Cardinal flower', 'Blazing star', 'Wild lupine', 'Wild raspberry', 'Blackberry', 'Wild blueberry', 'Wild strawberry', 'Bull thistle', "Queen Anne's lace", 'Chicory', 'Black-eyed Susan', 'Oxeye daisy', 'New England aster', 'Wild bergamot', 'Jewelweed', 'Wild columbine', 'Common blue violet', 'Tall buttercup', 'Orange daylily', 'White water lily', 'Garlic mustard', 'Jack-in-the-pulpit', "Pink lady's slipper", 'Mayapple', 'Skunk cabbage', 'Common ragweed', 'Stinging nettle', 'Duckweed']],
+  [[11, 0, 1, 2], ['Fly agaric mushroom', 'Shaggy mane mushroom', 'Chanterelle', 'Morel', 'Giant puffball', 'Indigo milk cap', 'Chicken of the woods', 'Coral fungus', "Lion's mane mushroom", 'Gem-studded puffball', 'Fairy ring mushroom', 'Honey mushroom', 'Destroying angel', 'Common ink cap', 'Wine cap', 'King bolete', 'Stinkhorn', 'False morel', 'Dog vomit slime mould']],
+];
+const COLD_BLOODED = ['insect', 'arachnid', 'reptile', 'amphibian'];
+function outOfSeason(s, month) {
+  if (INDOORS.includes(s.name)) return false;
+  if (COLD_BLOODED.includes(s.group) && COLD.includes(month)) return true;
+  return SEASONS.some(([months, names]) => months.includes(month) && names.includes(s.name));
+}

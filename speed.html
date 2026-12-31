@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MonsterScanner speed test</title>
+<title>Wildholt speed test</title>
 <style>
   body{font:16px system-ui,sans-serif;background:#14201a;color:#e8f0e9;max-width:560px;margin:auto;padding:16px}
   a{color:#8fd8a8} h1{font-size:1.3rem}
@@ -20,8 +20,8 @@
 <p id="status" role="status"></p>
 <div id="pics"></div>
 <textarea id="out" readonly aria-label="Results"></textarea>
-<script src="creatures.js?v=11"></script>
-<script src="species.js?v=11"></script>
+<script src="creatures.js?v=12"></script>
+<script src="species.js?v=12"></script>
 <script>
 const $ = id => document.getElementById(id);
 const FRAMES = 24, COUNT = 24, SIZES = [96, 128, 160];
@@ -43,7 +43,7 @@ async function pngSize(img) {
 // The same drawing done in the background, the way the game would do it.
 function background(names, size) {
   return new Promise((ok, fail) => {
-    const src = `importScripts(${['creatures.js?v=11', 'species.js?v=11'].map(f => JSON.stringify(new URL(f, location.href).href))});
+    const src = `importScripts(${['creatures.js?v=12', 'species.js?v=12'].map(f => JSON.stringify(new URL(f, location.href).href))});
       onmessage = e => { const t = performance.now();
         for (const n of e.data.names) drawCreature(makeCreature(n, 'speed', {}, 1), { size: e.data.size });
         postMessage((performance.now() - t) / e.data.names.length); };`;
@@ -61,7 +61,7 @@ $('run').onclick = async () => {
   $('run').disabled = true; $('copy').disabled = true; $('out').value = ''; $('pics').replaceChildren();
   try {
     const names = sample();
-    say(`MonsterScanner speed test, ${new Date().toISOString().slice(0, 10)}`);
+    say(`Wildholt speed test, ${new Date().toISOString().slice(0, 10)}`);
     say(navigator.userAgent);
     say(`cores: ${navigator.hardwareConcurrency || '?'}, screen: ${screen.width}x${screen.height} @${devicePixelRatio}`);
     time(names[0], 96);                       // warm-up, not counted
