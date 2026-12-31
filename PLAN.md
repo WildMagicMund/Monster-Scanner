@@ -1,19 +1,23 @@
 # Creature Scanner (working name)
 
 ## Core idea
-Scan real animals to get monsters; collect and battle them. Raising (Tamagotchi side) is secondary for now, not settled.
+Scan real animals, plants and fungi to get monsters; collect and battle them. Creature looks and variety are the main attraction. Raising (Tamagotchi side) is secondary for now.
 
 ## Constraints
 No money spent. Phone: Pixel 7. Testing mostly on PC. Web page hosted on GitHub Pages.
 
-## Build order
-1. Scan test (working; v2 has a much bigger species list)
-2. Monster maker (v3, built 2026-12-30). Plants and fungi make monsters for now; may become items later.
-3. One battle against a computer opponent
-4. Collection and real-life journal entries
+## Files
+- index.html: the app
+- creatures.js: art engine, parts, types and species (one line per species, at the bottom)
+
+## Status
+1. Scan test: working
+2. Monster maker: v4, generated pixel art. Wildness = rarity (Common 80%, Rare 17%, Mythic 3%)
+3. Next: save monsters in a collection with real-life journal entries
+4. Battling: on hold until the creatures feel right
 
 ## Parked
-Eggs and breeding, plant items, AI names/descriptions, Pl@ntNet, habitats/seasons, trading monster codes.
+Eggs and breeding, plant items, AI names/descriptions, Pl@ntNet, habitats/seasons, trading codes, pre-computing species names for a faster first load.
 
 ## Remove before sharing
 The "Dev tools" block in index.html.
