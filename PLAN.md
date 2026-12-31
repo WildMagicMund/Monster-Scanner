@@ -9,6 +9,7 @@ No money spent. Phone: Pixel 7. Testing mostly on PC. Web page hosted on GitHub 
 ## Files
 - index.html: the app
 - creatures.js: art engine, parts, types and species (one line per species, at the bottom)
+- species-vectors.bin: prepared species names for faster loading. Remake with the "Save species file" dev button after adding species
 
 ## Status
 1. Scan test: working
@@ -17,7 +18,10 @@ No money spent. Phone: Pixel 7. Testing mostly on PC. Web page hosted on GitHub 
 4. Battling: on hold until the creatures feel right
 
 ## Parked
-Eggs and breeding, plant items, AI names/descriptions, Pl@ntNet, habitats/seasons, trading codes, pre-computing species names for a faster first load.
+Eggs and breeding, plant items, AI names/descriptions, Pl@ntNet, habitats/seasons, trading codes.
+
+## Next
+A solid batch of new Ontario species, including bugs, plants and fungi.
 
 ## Remove before sharing
 The "Dev tools" block in index.html.

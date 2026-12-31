@@ -26,7 +26,7 @@
 </style>
 </head>
 <body>
-<h1>Creature Scanner <small>v4</small></h1>
+<h1>Creature Scanner <small>v5</small></h1>
 
 <div id="drop">
   <label class="btn">Take or choose a photo<input id="file" type="file" accept="image/*" hidden></label>
@@ -48,6 +48,8 @@
        <button id="rerollBtn" disabled>Reroll monster</button>
        <label>Rarity <select id="rarity"><option value="">natural odds</option><option value="1">always Common</option><option value="2">always Rare</option><option value="3">always Mythic</option></select></label>
        <button id="clearBtn">Delete downloaded model</button></div>
+  <div><button id="exportBtn">Save species file</button><br>
+    <small>Makes species-vectors.bin. Upload it next to index.html so the list loads instantly.</small></div>
   <div><label>Run the model on
     <select id="backend"><option value="wasm">CPU (safest)</option><option value="webgpu">GPU (experimental)</option></select>
   </label><br><small>Reload the page after changing this.</small></div>
@@ -92,20 +94,49 @@ async function download(file, label) {
 const createSession = bytes =>
   ort.InferenceSession.create(bytes, { executionProviders: [$('backend').value] });
 
+// species-vectors.bin holds names already turned into numbers:
+// 4 bytes of header length, a JSON header, then 512 numbers per name.
+const VECTORS = 'species-vectors.bin';
+const promptFor = s => `a photo of ${s.sci} with common name ${s.name}.`;
+
+async function readVectorFile() {
+  const found = new Map();
+  try {
+    const res = await fetch(VECTORS, { cache: 'no-cache' });
+    if (!res.ok) return found;
+    const data = await res.arrayBuffer();
+    const size = new DataView(data).getUint32(0, true);
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size)));
+    if (head.model !== MODEL || data.byteLength !== 4 + size + head.prompts.length * 2048) throw new Error('wrong size or model');
+    head.prompts.forEach((p, i) => found.set(p, new Float32Array(data.slice(4 + size + i * 2048, 4 + size + (i + 1) * 2048))));
+  } catch (e) { log(`Species file not used: ${e.message}`); found.clear(); }
+  return found;
+}
+
+function makeVectorFile() {
+  let text = JSON.stringify({ model: MODEL, prompts: SPECIES.map(promptFor) });
+  const size = new TextEncoder().encode(text).length;
+  return new Blob([new Uint32Array([size]), text, table]);
+}
+
 // Turns each species name into numbers once, then saves it.
-// Adding species later only prepares the new ones.
+// Names in the species file or saved on this device are not prepared again.
 async function buildTable() {
   let cache;
   try { cache = await caches.open(CACHE); } catch {}
-  const prompts = SPECIES.map(s => `a photo of ${s.sci} with common name ${s.name}.`);
+  const prompts = SPECIES.map(promptFor);
+  const file = await readVectorFile();
   const keys = prompts.map(p => 'https://local/name/' + encodeURIComponent(p));
   const out = new Float32Array(SPECIES.length * 512);
   const missing = [];
   for (let i = 0; i < keys.length; i++) {
+    if (file.has(prompts[i])) { out.set(file.get(prompts[i]), i * 512); continue; }
     const hit = await cache?.match(keys[i]);
     if (hit) out.set(new Float32Array(await hit.arrayBuffer()), i * 512);
     else missing.push(i);
   }
+  const fromFile = prompts.filter(p => file.has(p)).length;
+  log(`Species: ${fromFile} from the species file, ${SPECIES.length - fromFile - missing.length} saved on this device, ${missing.length} to prepare`);
   if (!missing.length) return out;
 
   const bytes = await download('text_encoder_fp16.onnx', 'name model, about 128 MB');
@@ -313,6 +344,26 @@ $('fakeBtn').onclick = () => {
 };
 $('rerollBtn').onclick = () => hatch(lastResult, null, m => `Rerolled: ${m.name}`);
 $('againBtn').onclick = () => scan(lastFile);
+$('exportBtn').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  $('exportBtn').disabled = $('againBtn').disabled = $('fakeBtn').disabled = true;
+  try {
+    ort ??= await import(ORT + 'ort.webgpu.min.mjs');
+    ort.env.wasm.wasmPaths = ORT;
+    table ??= await buildTable();   // only the name list, no photo model needed
+    const url = URL.createObjectURL(makeVectorFile());
+    Object.assign(document.createElement('a'), { href: url, download: VECTORS }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    status(`Saved ${VECTORS} (${SPECIES.length} species). Check your Downloads folder.`);
+  } catch (e) {
+    status(`Could not make the species file: ${e.message}`);
+    log(e.stack || e.message);
+  }
+  busy = false;
+  $('exportBtn').disabled = $('fakeBtn').disabled = false;
+  $('againBtn').disabled = !lastFile;
+};
 $('clearBtn').onclick = async () => {
   try { await caches.delete(CACHE); status('Deleted. Reload the page.'); }
   catch { status('Nothing to delete here.'); }
