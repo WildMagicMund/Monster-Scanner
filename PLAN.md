@@ -21,7 +21,8 @@ No money spent. Phone: Pixel 7. Testing mostly on PC. Web page hosted on GitHub 
 Eggs and breeding, plant items, AI names/descriptions, Pl@ntNet, habitats/seasons, trading codes.
 
 ## Next
-A solid batch of new Ontario species, including bugs, plants and fungi.
+- Check the new batch on real scans (424 species)
+- Queued: scan 2 or 3 photos of the same thing and combine them
 
 ## Remove before sharing
 The "Dev tools" block in index.html.

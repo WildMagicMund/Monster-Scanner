@@ -529,7 +529,15 @@ const BODIES = {
   plantling(r, o) {                   // walking plants and mushrooms
     const g = .36*o.bulk, y = .16+g*.95*o.len, b = o.top; r.ball('main', .08, [0,y,0], [g,g*1.05*o.len,g]); r.both(s => { r.ball('feet', .04, [.1,.09,s*g*.55], [.17,.1,.12]); r.limb('main', .05, [.02,.25,s*g*.5], [.05,.12,s*g*.55], .1, .09); });
     const h = { x: .02, y: y+(b==='cap'?-.02:.06), r: g }; r.p[0].head = h;
-    if (b !== 'cap' && b !== 'canopy') r.both(s => leaf(r, 'leaf', [.0,y,s*g*.8], [.2,.15,s], .48, .13, [1,.2,0]));
+    const top = y+g*.8*o.len, bare = ['cap','canopy','shelf','coral','puff'].includes(b);
+    if (b === 'fronds') [[0,.05,1.25],[.55,.55,.9],[.55,-.55,.9],[-.5,.6,1.05],[-.5,-.6,1.05]].forEach(([x,z,h]) => { const d = norm([x,0,z||.01]), pts = curve([0,top,0], [x*.5,top+h*1.15,z*.5], [x*1.25+(x?0:.55),top+h*(x||z>.1?.55:.75),z*1.25], 6); r.chain('leaf', .015, pts, .045, .015); pts.slice(1,6).forEach((q, i) => [1,-1].forEach(s => leaf(r, 'leaf', q, [-d[2]*s*.8+d[0]*.4,.45,d[0]*s*.8+d[2]*.4], .27-.035*i, .06, [d[0],.3,d[2]]))); });
+    if (b === 'spike') [[0,0,.85],[-.18,.5,.62],[-.18,-.5,.62]].forEach(([dx,z,l]) => { const tip = [dx*1.6,top+l,z*.75]; r.limb('leaf', .03, [0,top-.1,z*.15], tip, .05, .035); for (let i = 0; i < 5; i++) { const q = .45+i*.14; r.ball('accent', .015, [tip[0]*q,top-.1+(tip[1]-top+.1)*q,z*.15+(tip[2]-z*.15)*q], [.13-.017*i,.1,.13-.017*i]); } });
+    if (b === 'berries') { for (let i = 0; i < 6; i++) { const a = i*1.05; leaf(r, 'leaf', [0,top,0], [Math.cos(a),.55,Math.sin(a)], .55, .17, [-Math.sin(a),0,Math.cos(a)]); } [[0,.3,0],[.22,.2,.16],[.22,.2,-.16],[-.2,.22,.2],[-.2,.22,-.2],[.05,.45,.13],[.05,.45,-.13],[.34,.08,0]].forEach(q => r.ball('accent', .008, [q[0],top+q[1],q[2]], [.13,.13,.13])); }
+    if (b === 'shelf') [[y+g*.9*o.len,1.9,-.18],[y+g*.25,1.55,-.34],[y-g*.4,1.2,-.42]].forEach(([yy,w,x]) => { r.ball('capS', .02, [x,yy-.04,0], [g*w,.075,g*w*1.05]); r.ball('cap', .02, [x-.02,yy+.035,0], [g*w*.8,.085,g*w*.85]); });
+    if (b === 'coral') [[0,1.0,0],[.12,.8,.45],[.12,.8,-.45],[-.35,.85,.22],[-.35,.85,-.22],[.3,.6,0]].forEach(([dx,l,z]) => { const m = [dx*.6,top+l*.5,z*.6], t = [dx,top+l,z]; r.chain('cap', .04, [[0,top-.12,z*.2],m,t], .12, .07); [1,-1].forEach(s => r.limb('cap', .03, m, [t[0]+.16*s,t[1]-.1,t[2]+.1*s], .07, .045)); r.ball('capS', .015, t, [.085,.085,.085]); });
+    if (b === 'puff') { r.ball('cap', .05, [-.12,y+g*1.15*o.len,0], [g*1.35,g*1.15,g*1.35]).cap = 1; }
+    if (b === 'pads') { r.ball('leaf', .02, [-.05,top+.06,0], [g*1.7,.07,g*1.7]); for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 9; i++) { const a = i*TAU/9+ring*.35, q = ring ? .55 : 1; leaf(r, 'accent', [0,top+.14+ring*.06,0], [Math.cos(a)*q,.45+ring*.55,Math.sin(a)*q], .42-ring*.08, .13, [-Math.sin(a),0,Math.cos(a)]); } r.ball('cap', .02, [0,top+.24,0], [.13,.11,.13]); }
+    if (!bare) r.both(s => leaf(r, 'leaf', [.0,y,s*g*.8], [.2,.15,s], .48, .13, [1,.2,0]));
     if (b === 'leaves') for (let i = 0; i < 9; i++) { const a = i*2.4, q = .25+.09*(i%4); leaf(r, 'leaf', [0,y+g*.7*o.len,0], [Math.cos(a)*q*2.2,1.3-q,Math.sin(a)*q*2.2], .75, .15, [-Math.sin(a),0,Math.cos(a)]); }
     if (b === 'petals') { for (let i = 0; i < 16; i++) { const a = i/16*TAU; leaf(r, 'accent', [-.08,h.y+Math.sin(a)*g*.72,Math.cos(a)*g*.72], [-.12,Math.sin(a),Math.cos(a)], .4+.07*(i%2), .14, [0,Math.cos(a),-Math.sin(a)], .02); } r.both(s => leaf(r, 'leaf', [-.1,.22,s*.1], [-.6,.6,s], .5, .13, [1,0,0])); }
     if (b === 'cap') { r.ball('cap', .02, [0,y+g*.95*o.len,0], [g*1.75,g*.95,g*1.75]).cap = 1; r.ball('belly', .02, [0,y+g*.72*o.len,0], [g*1.55,g*.35,g*1.55]); r.both(s => r.limb('main', .04, [.05,y,s*g*.85], [.2,y-.12,s*(g+.14)], .08, .07)); }
@@ -537,7 +545,7 @@ const BODIES = {
     if (b === 'needles') { [0,1,2,3].forEach(i => { r.limb('leaf', .02, [0,y+g*.55+.27*i,0], [0,y+g*.55+.27*i+.36,0], .5-.11*i, .05); }); }
     if (b === 'cactus') { r.both(s => r.chain('main', .06, [[0,y,s*g*.8],[0,y+.02,s*(g+.2)],[0,y+(s>0?.36:.24),s*(g+.22)]], .12, .11)); PARTS.headgear.flower(r, { head: { x: 0, y: y+g*o.len*.3, r: g*.75 } }); }
     addEyes(r, h, o, [.84,b==='cap'?-.05:.1,.52]);
-    const tall = { leaves: y+g*.7*o.len+.55, petals: y+g*.8+.42, cap: y+g*1.9*o.len, canopy: y+g*o.len*.5+1.17, needles: y+g*.55+1.05, cactus: y+g*1.05*o.len }[b] ?? y+g*o.len;
+    const tall = { leaves: y+g*.7*o.len+.55, petals: y+g*.8+.42, cap: y+g*1.9*o.len, canopy: y+g*o.len*.5+1.17, needles: y+g*.55+1.05, cactus: y+g*1.05*o.len, fronds: top+1, spike: top+.6, berries: top+.55, shelf: top+.22, coral: top+.55, puff: y+g*2.1*o.len, pads: top+.3 }[b] ?? y+g*o.len;
     const crown = { x: 0, y: tall-g*.6, r: g*.75 }; smile(r, h.x+g*.98, h.y-g*.38, g*.42, g*.6, .12);
     return { u: .85, crown, head: { x: 0, y: y+g*.35*(o.len-1)+(b==='cap'?g*1.05:.02), r: g*.92 }, muzzle: { x: g*.9, y: h.y-g*.32, w: g*.35 }, neck: { x: 0, y: y-.05 }, tail: { x: -g*.85, y: y-.12 }, back: [.7,.35,0,-.35].map(q => ({ x: -g*Math.sqrt(1-q*q)*.95, y: y+q*g, r: g*.7 })), wing: { x: -g*.4, y: y+.08, z: g*.6 } };
   },
@@ -765,7 +773,7 @@ S(G,'Condylura cristata','Star-nosed mole','Mouse','3b3036 2a2228 5c4c54 e79aa0'
 S(G,'Atelerix albiventris','Pet hedgehog','Porcupine','c9b296 6e5640 f4ead8 eaa8a0',{o:{bulk:.95,leg:.4,snout:1.3}});
 S(G,'Erethizon dorsatum','North American porcupine','Porcupine');
 S(G,'Didelphis virginiana','Virginia opossum','Fox','b9b6b4 55525a f1eeea e7a3a6 1c1418',{tail:'long',ears:'round',eyes:'beady',types:['Gloom','Wild','Venom'],o:{socks:0,leg:.75}});
-S(G,'Mustela erminea','Stoat','Fox','b98a58 2a2020 f8f0dc c89a60 1a1210',{ears:'round',tail:'tufted',eyes:'beady',o:{len:1.35,leg:.6,bulk:.7}});
+S(G,'Mustela richardsonii','American ermine','Fox','b98a58 2a2020 f8f0dc c89a60 1a1210',{ears:'round',tail:'tufted',eyes:'beady',o:{len:1.35,leg:.6,bulk:.7}});
 S(G,'Mustela furo','Ferret','Fox','e8dcc4 5a4438 f6efe0 e0b090 3a1a14',{ears:'round',tail:'bushy',eyes:'beady',mask:1,maskAs:'#4a3830',o:{len:1.4,leg:.55,bulk:.78}});
 S(G,'Neogale vison','American mink','Fox','4a3028 33211c 6a4a3c a86a48 1a1210',{ears:'round',eyes:'beady',types:['Tide','Gloom','Wild'],o:{socks:0,len:1.35,leg:.6,bulk:.75}});
 S(G,'Lontra canadensis','River otter','Fox','6b4a34 4a3226 c8ac88 b88050 2a1a12',{ears:'round',tail:'lizard',mouth:'whiskers',eyes:'round',types:['Tide','Wild','Storm'],o:{socks:0,len:1.4,leg:.6,muzz:.55,snout:.8}});
@@ -1006,10 +1014,10 @@ S(G,'Trifolium repens','White clover','Dandelion','6ab04c 3c7c34 c4e49c f4f0e4',
 S(G,'Echinacea purpurea','Purple coneflower','Dandelion','6a9c40 8a4a20 bcd888 b858c8',{types:['Bloom','Venom','Storm'],o:{len:1.2}});
 S(G,'Trillium grandiflorum','Trillium','Dandelion','4c9844 2c6830 b4d890 fbf8f4',{types:['Bloom','Frost','Lumen']});
 S(G,'Tulipa gesneriana','Tulip','Dandelion','78b850 508c38 c8e8a0 f04850',{types:['Bloom','Sky','Ember'],o:{len:1.15,bulk:.9}});
-S(G,'Solidago canadensis','Canada goldenrod','Aloe','9ab040 6a8028 d0dc88 f4cc18',{leaf:'#e8c020',types:['Lumen','Bloom','Storm'],o:{len:1.35,bulk:.8}});
-S(G,'Lavandula angustifolia','Lavender','Aloe','8aa878 60805c c0d4ac a870d8',{leaf:'#8a60c0',types:['Bloom','Lumen','Gloom'],o:{bulk:.85,len:1.3}});
+S(G,'Solidago canadensis','Canada goldenrod','Aloe','9ab040 6a8028 d0dc88 f4cc18',{leaf:'#e8c020',types:['Lumen','Bloom','Storm'],o:{top:'spike',len:1.35,bulk:.8}});
+S(G,'Lavandula angustifolia','Lavender','Aloe','8aa878 60805c c0d4ac a870d8',{leaf:'#8a60c0',types:['Bloom','Lumen','Gloom'],o:{top:'spike',bulk:.85,len:1.3}});
 S(G,'Plantago major','Broadleaf plantain','Aloe','8aa850 607c38 c4d890 a89868',{leaf:'#4c8c38',types:['Bloom','Stone','Wild']});
-S(G,'Typha latifolia','Cattail','Aloe','7a4824 583018 a87448 d0a860',{leaf:'#7c9c48',types:['Tide','Bloom','Wild'],o:{len:1.6,bulk:.75}});
+S(G,'Typha latifolia','Cattail','Aloe','7a4824 583018 a87448 d0a860',{leaf:'#7c9c48',types:['Tide','Bloom','Wild'],o:{top:'spike',len:1.6,bulk:.75}});
 S(G,'Dionaea muscipula','Venus flytrap','Aloe','60a840 b81c38 b8e088 e83858',{leaf:'#88b830',mouth:'fangs',eyes:'fierce',types:['Venom','Bloom','Gloom'],o:{bulk:1.15}});
 S(G,'Cucurbita pepo','Pumpkin','Aloe','e8761c b85410 f8a840 70a038',{pattern:'bands',spot:'#c85c14',leaf:'#4a8c34',types:['Ember','Gloom','Bloom'],o:{bulk:1.6,len:.75}});
 S(G,'Dracaena trifasciata','Snake plant','Aloe','b87048 8a5030 d8a070 e8c838',{leaf:'#3c7844',types:['Bloom','Venom','Metal'],o:{len:1.3}});
@@ -1031,9 +1039,178 @@ S(G,'Thuja occidentalis','Eastern white cedar','Pine','9a6448 704430 c08c68 d0a0
 G = 'fungus';
 S(G,'Amanita muscaria','Fly agaric mushroom','Fly agaric');
 S(G,'Coprinus comatus','Shaggy mane mushroom','Fly agaric','ece4d4 c4b498 f8f2e6 4a3c38',{cap:['#f0e8d8','#a89070'],types:['Spore','Gloom','Lumen'],o:{len:1.35,bulk:.9}});
-S(G,'Trametes versicolor','Turkey tail fungus','Fly agaric','d8c4a0 b09870 f0e4cc 8a5830',{cap:['#7a4c30','#d8b880'],types:['Spore','Stone','Wild'],o:{bulk:1.2,len:.7}});
+S(G,'Trametes versicolor','Turkey tail fungus','Fly agaric','d8c4a0 b09870 f0e4cc 8a5830',{cap:['#7a4c30','#d8b880'],types:['Spore','Stone','Wild'],o:{top:'shelf',bulk:1.2,len:.7}});
 S(G,'Cantharellus cibarius','Chanterelle','Fly agaric','f4b830 d89018 fcd870 f0a818',{cap:['#f0a814','#f8c848'],types:['Spore','Lumen','Bloom']});
 S(G,'Morchella esculenta','Morel','Fly agaric','e8d8b0 c4ac7c f4ead0 8a6434',{cap:['#9a7440','#3c2818'],types:['Spore','Stone','Gloom'],o:{len:1.2,bulk:.9}});
-S(G,'Calvatia gigantea','Giant puffball','Fly agaric','f4f0e4 d8d0bc fcfaf2 c8b890',{cap:['#f4f0e2','#c8bc9c'],types:['Spore','Sky','Frost'],o:{bulk:1.3,len:.65}});
-S(G,'Pleurotus ostreatus','Oyster mushroom','Fly agaric','e8e4dc c0bcb4 f8f6f0 8c8c9c',{cap:['#9c9caa','#e8e6e0'],types:['Spore','Tide','Stone']});
+S(G,'Calvatia gigantea','Giant puffball','Fly agaric','f4f0e4 d8d0bc fcfaf2 c8b890',{cap:['#f4f0e2','#c8bc9c'],types:['Spore','Sky','Frost'],o:{top:'puff',bulk:1.3,len:.65}});
+S(G,'Pleurotus ostreatus','Oyster mushroom','Fly agaric','e8e4dc c0bcb4 f8f6f0 8c8c9c',{cap:['#9c9caa','#e8e6e0'],types:['Spore','Tide','Stone'],o:{top:'shelf'}});
 S(G,'Lactarius indigo','Indigo milk cap','Fly agaric','8ca4d8 5c74b0 b8c8ec 2c48b8',{cap:['#2c54b8','#8cace8'],types:['Spore','Crystal','Tide']});
+
+/* ----- Batch 2: more of what you can actually find around Ontario ----- */
+G = 'mammal';
+S(G,'Sciurus niger','Eastern fox squirrel','Squirrel','c07a38 7a4a24 f0c888 e89838',{o:{bulk:1.05}});
+S(G,'Parascalops breweri','Hairy-tailed mole','Mouse','4a4048 342c34 6c6068 e79aa0',{ears:'none',tail:'bushy',o:{eye:.55,snout:1.5},types:['Stone','Gloom','Wild']});
+S(G,'Blarina brevicauda','Short-tailed shrew','Mouse','5c5660 423c46 8e8890 d89a98',{ears:'round',tail:'stub',o:{eye:.65,snout:1.9,bulk:.8},types:['Venom','Gloom','Stone']});
+S(G,'Zapus hudsonius','Meadow jumping mouse','Mouse','c08a40 6a4a2a fbf2dc eaa890',{pattern:'backstripe',o:{leg:1.5,bulk:.72}});
+S(G,'Eptesicus fuscus','Big brown bat','Bat','8a5c30 4a3020 b08c60 7a5040',{types:['Gloom','Stone','Sky'],o:{bulk:1.15}});
+S(G,'Lasiurus cinereus','Hoary bat','Bat','8a7c70 4e3c30 d8ccb8 d8a850',{pattern:'speckles',types:['Frost','Gloom','Sky']});
+S(G,'Urocyon cinereoargenteus','Gray fox','Fox','80848c 4a4850 ece6dc d8803c c88020',{types:['Stone','Gloom','Wild']});
+S(G,'Lepus europaeus','European hare','Rabbit','b08050 6a4a30 f0e4cc d89870',{types:['Bloom','Sky','Wild'],o:{leg:1.45,bulk:1.05}});
+S(G,'Lama glama','Llama','Deer','e8d8bc 8a6a4c f8f0e0 d86850',{headgear:'none',ears:'leaf',tail:'puff',pattern:'patches',spot:null,types:['Sky','Wild','Stone'],o:{neck:1.7,leg:1.2,head:.9,snout:1.2,hoof:1}});
+
+G = 'bird';
+S(G,'Sialia sialis','Eastern bluebird','Cardinal','3c78d0 2a4a88 e88838 f0a050',{headgear:'none',mask:0,beak:'#3a3440',types:['Sky','Lumen','Bloom'],o:{bulk:.85}});
+S(G,'Bombycilla cedrorum','Cedar waxwing','Cardinal','b08a64 7a6a68 ecd898 e83828',{maskAs:'#1c1414',beak:'#2a2428',types:['Bloom','Sky','Wild'],o:{bulk:.92}});
+S(G,'Piranga olivacea','Scarlet tanager','Cardinal','e8281c 1c1820 f04028 ff5838',{headgear:'none',mask:0,pattern:'saddle',beak:'#c8b890',types:['Ember','Bloom','Sky']});
+S(G,'Passerina cyanea','Indigo bunting','Cardinal','1c54c8 16327c 3c7ce0 40a8f0',{headgear:'none',mask:0,beak:'#8a90a0',types:['Crystal','Sky','Tide'],o:{bulk:.82}});
+S(G,'Melospiza melodia','Song sparrow','Cardinal','8a6448 4a3226 ece0cc a06840',{headgear:'none',mask:0,pattern:'stripes',beak:'#6a5648',types:['Wild','Bloom','Sky'],o:{bulk:.88}});
+S(G,'Spizella passerina','Chipping sparrow','Cardinal','9a7456 b04a24 dcd8d4 c86030',{maskAs:'#2a2020',beak:'#3a3034',types:['Wild','Ember','Sky'],o:{bulk:.8}});
+S(G,'Setophaga petechia','Yellow warbler','Cardinal','f4d428 a8a030 fbe868 e87030',{headgear:'none',mask:0,beak:'#5a5450',types:['Lumen','Bloom','Sky'],o:{bulk:.75}});
+S(G,'Troglodytes aedon','House wren','Cardinal','8a6040 58381e c8a884 a87040',{headgear:'none',mask:0,pattern:'bands',beak:'#4a3828',types:['Bloom','Stone','Wild'],o:{bulk:.75,beak:'long'}});
+S(G,'Molothrus ater','Brown-headed cowbird','Crow','241e2a 6a4228 34303c 80a070',{headTint:1,types:['Gloom','Wild','Sky'],o:{bulk:.82,beak:'cone'}});
+S(G,'Hirundo rustica','Barn swallow','Cardinal','22408c 182858 f0c090 c8582c',{headgear:'none',mask:0,tail:'fin',beak:'#2a2430',types:['Sky','Storm','Tide'],o:{bulk:.75,leg:.4}});
+S(G,'Chaetura pelagica','Chimney swift','Cardinal','4a4044 2e2830 8a8084 9a8a80',{headgear:'none',mask:0,tail:'stub',wings:'bird',beak:'#2a242a',types:['Sky','Gloom','Storm'],o:{bulk:.75,leg:.3}});
+S(G,'Colaptes auratus','Northern flicker','Cardinal','b09068 4a3a30 ecdcc0 e82c24',{headgear:'none',mask:0,pattern:'speckles',spot:'#2a2020',beak:'#4a4044',types:['Bloom','Ember','Wild'],o:{beak:'long'}});
+S(G,'Sphyrapicus varius','Yellow-bellied sapsucker','Cardinal','2c2a30 eeeae0 f0e088 d82828',{headgear:'none',pattern:'patches',maskAs:'#d82828',beak:'#3a3438',types:['Bloom','Wild','Lumen'],o:{beak:'long',bulk:.9}});
+S(G,'Dumetella carolinensis','Gray catbird','Cardinal','707480 2a2830 a8acb4 a84c30',{headgear:'none',mask:0,beak:'#2a2830',types:['Gloom','Bloom','Sky'],o:{bulk:.92}});
+S(G,'Toxostoma rufum','Brown thrasher','Cardinal','b0602c 783a1c ecdcbc e8a838',{headgear:'none',mask:0,pattern:'speckles',spot:'#6a3418',tail:'long',beak:'#5a4038',types:['Ember','Bloom','Wild'],o:{beak:'long'}});
+S(G,'Phasianus colchicus','Ring-necked pheasant','Turkey','b86024 1c6a58 d89048 d8282c 2a1808',{maskAs:'#d8282c',mask:1,beak:'#e8d8a0',types:['Ember','Lumen','Wild'],o:{bulk:.85,head:.85}});
+S(G,'Bonasa umbellus','Ruffed grouse','Turkey','9a7450 4a3426 e8d8b8 b88858',{mouth:'none',headgear:'crest',pattern:'speckles',beak:'#8a7050',types:['Bloom','Stone','Wild'],o:{bulk:.9,neck:.2,leg:.7}});
+S(G,'Fulica americana','American coot','Goose','34343c 222228 54545c d8d8d8 c8281c',{beak:'#f4f0e4',types:['Tide','Gloom','Wild'],o:{neck:.1,beak:'cone',bulk:.9}});
+S(G,'Lophodytes cucullatus','Hooded merganser','Goose','7a3c22 221c24 f4f0e8 e8e4dc e8b020',{headgear:'crest',pattern:'saddle',beak:'#2a2428',types:['Tide','Storm','Ember'],o:{neck:.2,head:1.25}});
+S(G,'Bucephala clangula','Common goldeneye','Goose','f0eee8 1c2c28 f8f8f4 2a3a40 f0c818',{headTint:1,pattern:'saddle',beak:'#2a262a',types:['Frost','Tide','Lumen'],o:{neck:.1,head:1.25}});
+S(G,'Aythya collaris','Ring-necked duck','Goose','2a2430 b8bcc4 d8dce0 5a3a68 f0b818',{pattern:'saddle',beak:'#7a8498',types:['Tide','Gloom','Sky'],o:{neck:.2,head:1.15}});
+S(G,'Pandion haliaetus','Osprey','Owl','4a3428 f4f0e6 f8f4ec 2a1c14 f0c018',{ears:'none',eyes:'fierce',mask:1,maskAs:'#2a1c16',headTint:1,beak:'#33303a',wings:'bird',types:['Tide','Sky','Storm'],o:{disc:0,head:1,eye:1,up:1.5,leg:1.1}});
+S(G,'Butorides virescens','Green heron','Heron','3c6450 8a3c28 d8c0a0 d8c040 e8c018',{types:['Tide','Bloom','Gloom'],o:{leg:1,neck:.6}});
+S(G,'Nycticorax nycticorax','Black-crowned night heron','Heron','9aa0ac 24283a e8e8ec f0d040 d8241c',{types:['Gloom','Tide','Frost'],o:{leg:1,neck:.3,head:1.15}});
+S(G,'Grus canadensis','Sandhill crane','Heron','9a9aa0 8a7468 c8c6c4 d83028 e8a018',{mask:1,maskAs:'#d83028',types:['Sky','Stone','Wild'],o:{leg:2,neck:1.3,head:1}});
+S(G,'Actitis macularius','Spotted sandpiper','Heron','9a8464 6a5844 f6f2e8 e89048 2a1a10',{headgear:'none',pattern:'speckles',beak:'#e8a050',types:['Tide','Wild','Sky'],o:{leg:1,neck:.05,bulk:.75,head:1.1}});
+S(G,'Scolopax minor','American woodcock','Heron','a87448 4c3020 e0b488 c89058 1a100a',{headgear:'none',pattern:'patches',beak:'#c8a080',types:['Bloom','Stone','Gloom'],o:{leg:.6,neck:0,bulk:1.05,head:1.3,eye:1.4}});
+
+G = 'insect';
+S(G,'Limenitis archippus','Viceroy butterfly','Monarch','221a1c e8721c 3a2a2c f0a028',{wing:['#e06818','#181012','#f4e8d0'],types:['Ember','Venom','Sky']});
+S(G,'Papilio polyxenes','Black swallowtail','Monarch','1c1a20 f0d438 34303a 4078d0',{wing:['#1e1c26','#f0d438','#4888e0'],tail:'fin',types:['Gloom','Lumen','Sky']});
+S(G,'Colias philodice','Clouded sulphur butterfly','Monarch','8a8840 f4e038 d8d488 f8f090',{wing:['#f4dc30','#3a3420','#f8f4b0'],types:['Lumen','Bloom','Sky']});
+S(G,'Polygonia interrogationis','Question mark butterfly','Monarch','4a2c1c d8701c 6a4830 b898d0',{wing:['#cc6418','#48281c','#c0a0d8'],types:['Stone','Crystal','Sky']});
+S(G,'Celastrina ladon','Spring azure butterfly','Monarch','5a6478 8ab0e8 b8c4d8 c8e0f8',{wing:['#88acec','#4a5878','#e8f0fc'],types:['Frost','Sky','Lumen'],o:{bulk:.75}});
+S(G,'Antheraea polyphemus','Polyphemus moth','Luna moth','a87850 e8d0a8 f0dcb8 d89878',{wing:['#bc8a58','#e8c8a0','#f4d048'],tail:'none',types:['Wild','Stone','Lumen'],o:{bulk:1.25}});
+S(G,'Hemaris thysbe','Hummingbird clearwing moth','Honey bee','7a9038 8a2c34 d8d0a0 d86858',{wings:'clear',mouth:'none',headgear:'feathery',types:['Bloom','Sky','Crystal'],o:{bulk:1.15}});
+S(G,'Manduca quinquemaculata','Tomato hornworm','Caterpillar','68b838 4a8a2c b0e070 2a2420',{pattern:'bands',spot:'#e8f0c0',tail:'stinger',skin:'smooth',types:['Bloom','Venom','Wild']});
+S(G,'Danaus plexippus','Monarch caterpillar','Caterpillar','f0d828 1c181c f8f4e0 201c20',{pattern:'bands',spot:'#1c181c',skin:'smooth',types:['Venom','Bloom','Storm']});
+S(G,'Libellula pulchella','Twelve-spotted skimmer','Dragonfly','6a5034 3a2c20 b09874 e8e8f0 4a2a18',{pattern:'speckles',types:['Tide','Frost','Sky'],o:{bulk:1.2,len:.85}});
+S(G,'Sympetrum obtrusum','White-faced meadowhawk','Dragonfly','d02c20 7a1a18 e87848 f8f4ec 6a1810',{types:['Ember','Sky','Wild'],o:{bulk:.9,len:.85}});
+S(G,'Calopteryx maculata','Ebony jewelwing','Dragonfly','14a878 0c5a48 48d0a0 1c2024 0a3a2c',{wings:'clear',types:['Crystal','Tide','Gloom'],o:{bulk:.75,len:1.6}});
+S(G,'Bombus ternarius','Tricoloured bumble bee','Honey bee','2a2428 e86820 f0c830 ffb030',{types:['Bloom','Ember','Sky'],o:{bulk:1.4}});
+S(G,'Agapostemon virescens','Metallic green sweat bee','Honey bee','20a860 222824 58c888 90f0c0',{skin:'chitin',types:['Crystal','Metal','Bloom'],o:{bulk:.8,fuzz:0}});
+S(G,'Sphex ichneumoneus','Great golden digger wasp','Hornet','d86820 1c181c e89838 f0b040',{types:['Ember','Stone','Venom'],o:{len:1.2,bulk:.85}});
+S(G,'Eristalis tenax','Drone fly','Honey bee','4a3820 d89828 8a6c40 c8e0f0 7a3018',{headgear:'none',eyes:'compound',skin:'chitin',types:['Wild','Sky','Venom'],o:{eye:1.6,fuzz:0}});
+S(G,'Cicindela sexguttata','Six-spotted tiger beetle','Stag beetle','10b868 087048 20a878 f4f4ec',{mouth:'mandibles',headgear:'antennae',pattern:'speckles',spot:'#f4f8f0',types:['Crystal','Metal','Storm'],o:{bulk:.75,leg:1.35}});
+S(G,'Tetraopes tetrophthalmus','Red milkweed beetle','Stag beetle','d83c24 1c181c e86848 201c20',{mouth:'none',headgear:'antennae',pattern:'spots',spot:'#1c181c',types:['Venom','Ember','Bloom'],o:{bulk:.75,len:1.2}});
+S(G,'Chauliognathus pensylvanicus','Goldenrod soldier beetle','Firefly','e8a020 2a2420 f0c050 2a2420',{types:['Bloom','Lumen','Venom']});
+S(G,'Leptinotarsa decemlineata','Colorado potato beetle','Ladybug','e8c868 2a221c c87828 f4ecc8',{pattern:'stripes',spot:'#2a221c',types:['Wild','Venom','Stone'],o:{len:1.1}});
+S(G,'Phyllophaga anxia','June beetle','Ladybug','7a3c1c 4a2414 a86838 c88848',{pattern:'plain',types:['Stone','Wild','Gloom'],o:{len:1.3,bulk:1.1}});
+S(G,'Nicrophorus orbicollis','Burying beetle','Stag beetle','1e1c22 e8601c 34303a f08028',{mouth:'none',headgear:'feathery',pattern:'bands',spot:'#e8601c',types:['Gloom','Stone','Ember'],o:{bulk:1.05}});
+S(G,'Oncopeltus fasciatus','Large milkweed bug','Ladybug','ec701c 1c181c 2a2428 f89838',{pattern:'bands',spot:'#1c181c',headgear:'antennae',types:['Venom','Ember','Sky'],o:{len:1.3,bulk:.8,leg:1.1}});
+S(G,'Belostoma flumineum','Giant water bug','Stag beetle','8a6c40 5a4428 b09868 a88850',{mouth:'fangs',headgear:'none',pattern:'plain',wings:'none',types:['Tide','Stone','Venom'],o:{len:1.3,bulk:1.15}});
+S(G,'Tenodera sinensis','Chinese mantis','Mantis','b09868 5c8434 e0d0a0 d8c048 a8c030',{types:['Wild','Bloom','Metal'],o:{bulk:1.2,len:1.15}});
+S(G,'Oecanthus fultoni','Snowy tree cricket','Cricket','d8f0c8 a8d098 f4fcec f0a860',{types:['Frost','Lumen','Bloom'],o:{bulk:.75}});
+S(G,'Dissosteira carolina','Carolina grasshopper','Cricket','a89478 6a5844 d8c8a8 f0d888',{pattern:'speckles',types:['Stone','Sky','Wild'],o:{bulk:1.15}});
+S(G,'Formica pallidefulva','Field ant','Ant','8a2c1c 221c1e a85038 c86838',{types:['Ember','Metal','Stone']});
+
+G = 'arachnid';
+S(G,'Platycryptus undatus','Tan jumping spider','Garden spider','9a8874 4c3e32 d8c8b0 58b8a0',{pattern:'zigzag',eyes:'round',types:['Stone','Wild','Crystal'],o:{eye:1.6,head:1.3,leg:.7,sock:0}});
+S(G,'Pisaurina mira','Nursery web spider','Garden spider','c8a474 7a5230 ecd4ac d89858',{pattern:'backstripe',types:['Bloom','Stone','Wild'],o:{len:1.2,bulk:.8,leg:1.3}});
+S(G,'Tigrosa helluo','Wolf spider','Garden spider','5a4a3c 2a201c a89478 b88850',{pattern:'stripes',types:['Wild','Gloom','Stone'],o:{bulk:1.15,head:1.15,leg:1}});
+S(G,'Neoscona crucifera','Spotted orbweaver','Garden spider','c87c38 6a3820 e8b878 f0d8a0',{pattern:'spots',types:['Ember','Wild','Venom'],o:{bulk:1.25}});
+
+G = 'reptile';
+S(G,'Opheodrys vernalis','Smooth green snake','Garter snake','5cc838 3a9828 e4f4a8 d8e850',{pattern:'plain',types:['Bloom','Lumen','Venom'],o:{bulk:.75}});
+S(G,'Diadophis punctatus','Ring-necked snake','Garter snake','3c4454 f0a020 f8c838 f08818',{pattern:'plain',types:['Gloom','Ember','Stone'],o:{bulk:.7}});
+S(G,'Storeria occipitomaculata','Red-bellied snake','Garter snake','6a5448 3a2c26 e85430 f07848',{pattern:'backstripe',types:['Ember','Stone','Spore'],o:{bulk:.7}});
+S(G,'Heterodon platirhinos','Eastern hog-nosed snake','Milksnake','b89048 3c2c1c e8d498 d88838',{pattern:'patches',types:['Stone','Venom','Wild'],o:{bulk:1.2}});
+S(G,'Graptemys geographica','Northern map turtle','Painted turtle','5c6434 323c24 d8cc60 e8d040',{pattern:'net',spot:'#d8cc60',shell:'#6a6438',types:['Tide','Stone','Lumen']});
+S(G,'Sternotherus odoratus','Musk turtle','Snapping turtle','4a4838 2a2a22 a89c78 e8e0a0',{shell:'#4c4030',types:['Tide','Gloom','Venom'],o:{bulk:.8}});
+S(G,'Plestiodon fasciatus','Five-lined skink','Gecko','2c2a38 e8d870 4a80d0 3c90f0',{pattern:'stripes',spot:'#e8d870',skin:'scales',types:['Lumen','Tide','Stone']});
+
+G = 'amphibian';
+S(G,'Lithobates palustris','Pickerel frog','Frog','b89c68 4c3420 f0e0b8 e8b838',{pattern:'patches',types:['Venom','Stone','Tide']});
+S(G,'Lithobates septentrionalis','Mink frog','Frog','6a7a34 2a3018 d8d478 a8b840',{pattern:'spots',types:['Tide','Venom','Frost']});
+S(G,'Pseudacris triseriata','Western chorus frog','Frog','8a8450 3c3a24 e4e0c0 c89848',{pattern:'stripes',types:['Sky','Storm','Wild'],o:{bulk:.7}});
+S(G,'Ambystoma laterale','Blue-spotted salamander','Salamander','22222e 58a8f0 4a4c60 78c0f8',{pattern:'speckles',spot:'#58a8f0',types:['Crystal','Tide','Gloom']});
+
+G = 'fish';
+S(G,'Lepomis macrochirus','Bluegill','Goldfish','4c7c80 223c48 e8a838 3868c0',{pattern:'bands',types:['Tide','Crystal','Bloom'],o:{bulk:1.3,len:.85}});
+S(G,'Ambloplites rupestris','Rock bass','Goldfish','8a7440 3c3018 d8c488 b88838 c8281c',{pattern:'speckles',types:['Stone','Tide','Wild'],o:{bulk:1.15}});
+S(G,'Pomoxis nigromaculatus','Black crappie','Goldfish','a8b0a0 2c342c e8ece0 80a878',{pattern:'speckles',types:['Tide','Gloom','Metal'],o:{bulk:1.2,len:.9}});
+S(G,'Neogobius melanostomus','Round goby','Pike','7a7460 34302a c0b898 9a9060',{pattern:'patches',mouth:'none',skin:'smooth',types:['Stone','Tide','Venom'],o:{bulk:1.1,len:.75,eye:1.35,head:1.2}});
+S(G,'Semotilus atromaculatus','Creek chub','Pike','8a8c70 33342a e8e4d4 d89878',{pattern:'backstripe',mouth:'none',eyes:'round',types:['Tide','Wild','Sky'],o:{bulk:.8,len:1.1}});
+S(G,'Catostomus commersonii','White sucker','Pike','8a7a5a 54462e ece4cc c89868',{pattern:'plain',mouth:'whiskers',eyes:'beady',types:['Tide','Stone','Wild'],o:{bulk:.95,len:1.3}});
+S(G,'Oncorhynchus tshawytscha','Chinook salmon','Pike','4a6a78 26343c d8e0e0 d87868',{pattern:'speckles',spot:'#1c242c',mouth:'fangs',types:['Tide','Storm','Metal'],o:{bulk:1.15,len:1.4}});
+S(G,'Salvelinus fontinalis','Brook trout','Pike','344c34 c8b860 f08030 f8f0e0',{pattern:'spots',spot:'#e8c060',mouth:'none',types:['Frost','Tide','Ember'],o:{len:1.25,bulk:.9}});
+
+G = 'other creepy-crawly';
+S(G,'Mesodon thyroides','Forest snail','Snail','c8b498 8a7860 e8dcc4 a89070',{pattern:'plain',shell:'#9a6c34',types:['Stone','Bloom','Spore']});
+S(G,'Arion fuscus','Dusky slug','Leopard slug','6a5c50 3c322c a89884 e8a040',{pattern:'backstripe',types:['Spore','Gloom','Tide']});
+S(G,'Oniscus asellus','Sowbug','Ladybug','7c7468 4c463c b0a898 d8ccb0',{pattern:'speckles',spot:'#d8ccb0',types:['Stone','Wild','Spore'],o:{len:1.3,bulk:.9,leg:.45}});
+S(G,'Lithobius forficatus','Stone centipede','House centipede','a8481c 6a2c14 d88848 f0a040',{pattern:'bands',types:['Venom','Ember','Stone'],o:{len:1.2}});
+S(G,'Gammarus lacustris','Freshwater shrimp','Crayfish','8aa8a0 587870 d0e4dc e87858',{skin:'smooth',types:['Tide','Frost','Crystal'],o:{bulk:.65,len:1.4}});
+
+G = 'plant';
+S(G,'Matteuccia struthiopteris','Ostrich fern','Aloe','8a6440 5c4028 b89870 98d858',{leaf:'#3c9438',types:['Bloom','Wild','Tide'],o:{top:'fronds'}});
+S(G,'Polystichum acrostichoides','Christmas fern','Aloe','6c5038 483424 a08868 58b860',{leaf:'#1c6c3c',types:['Bloom','Frost','Stone'],o:{top:'fronds',bulk:1.15,len:.85}});
+S(G,'Onoclea sensibilis','Sensitive fern','Aloe','b89060 886440 e0c498 c8d868',{leaf:'#8cbc48',types:['Bloom','Lumen','Spore'],o:{top:'fronds'}});
+S(G,'Equisetum arvense','Horsetail','Aloe','7c9c5c 56743c b4cc8c c89868',{leaf:'#58a068',pattern:'bands',spot:'#3c4c28',types:['Stone','Bloom','Metal'],o:{top:'fronds',len:1.45,bulk:.65}});
+S(G,'Verbascum thapsus','Common mullein','Aloe','a8bc8c 7c9468 d4e0bc f4d830',{leaf:'#90ac84',types:['Lumen','Bloom','Stone'],o:{top:'spike',len:1.3}});
+S(G,'Lythrum salicaria','Purple loosestrife','Aloe','6c8c3c 4c6428 a8c470 d04cb0',{leaf:'#4c7c34',types:['Bloom','Venom','Tide'],o:{top:'spike',len:1.15}});
+S(G,'Lobelia cardinalis','Cardinal flower','Aloe','587c3c 3c5828 98b870 e8241c',{leaf:'#386c30',types:['Ember','Bloom','Tide'],o:{top:'spike',len:1.2,bulk:.85}});
+S(G,'Liatris spicata','Blazing star','Aloe','709448 506c30 acc878 a858e0',{leaf:'#5c8838',types:['Bloom','Storm','Lumen'],o:{top:'spike',len:1.35,bulk:.8}});
+S(G,'Lupinus perennis','Wild lupine','Aloe','84a85c 5c7c40 bcd490 5868e8',{leaf:'#64a058',types:['Bloom','Sky','Crystal'],o:{top:'spike'}});
+S(G,'Asclepias syriaca','Common milkweed','Aloe','88a460 5c743c c4d498 e098b0',{leaf:'#6c9448',types:['Venom','Bloom','Sky'],o:{top:'berries',len:1.2}});
+S(G,'Rhus typhina','Staghorn sumac','Aloe','8a5a3c 603c28 b8906c b82420',{leaf:'#c8581c',skin:'fur',types:['Ember','Bloom','Venom'],o:{top:'berries',len:1.15}});
+S(G,'Rubus idaeus','Wild raspberry','Aloe','98704c 6c4c34 c8a880 e8285c',{leaf:'#4c8c3c',types:['Bloom','Venom','Wild'],o:{top:'berries'}});
+S(G,'Rubus allegheniensis','Blackberry','Aloe','7c5840 543828 a88468 34204c',{leaf:'#3c7438',back:'spines',types:['Bloom','Gloom','Venom'],o:{top:'berries'}});
+S(G,'Vaccinium angustifolium','Wild blueberry','Aloe','8c6048 60402c b89478 4858c8',{leaf:'#5c8c48',types:['Bloom','Frost','Crystal'],o:{top:'berries',bulk:.9,len:.85}});
+S(G,'Fragaria virginiana','Wild strawberry','Aloe','e83c38 b02028 f88878 f8d858',{pattern:'speckles',spot:'#f8e070',leaf:'#54a040',types:['Bloom','Lumen','Ember'],o:{top:'leaves',len:.8,bulk:1.05}});
+S(G,'Cornus sericea','Red osier dogwood','Aloe','b8282c 7c181c e06860 f0f0e4',{leaf:'#64944c',skin:'bark',types:['Frost','Bloom','Ember'],o:{top:'berries',len:1.3}});
+S(G,'Cirsium vulgare','Bull thistle','Dandelion','789468 54704c b0c49c b848c8',{back:'spines',types:['Venom','Bloom','Metal'],o:{len:1.2}});
+S(G,'Daucus carota','Queen Anne\'s lace','Dandelion','84ac54 5c8038 bcd888 fbfaf4',{types:['Frost','Bloom','Lumen'],o:{len:1.35,bulk:.8}});
+S(G,'Cichorium intybus','Chicory','Dandelion','809c54 5c7438 b8cc88 5888f0',{types:['Sky','Bloom','Wild'],o:{len:1.3,bulk:.8}});
+S(G,'Rudbeckia hirta','Black-eyed Susan','Dandelion','78a048 547430 b4cc80 f8b818',{eyes:'round',types:['Lumen','Ember','Bloom'],o:{len:1.15}});
+S(G,'Leucanthemum vulgare','Oxeye daisy','Dandelion','e8c828 b89818 f8e878 fcfcf8',{types:['Lumen','Bloom','Sky']});
+S(G,'Symphyotrichum novae-angliae','New England aster','Dandelion','6c9448 4c6c30 a8c478 8848d8',{types:['Bloom','Storm','Crystal'],o:{len:1.15}});
+S(G,'Monarda fistulosa','Wild bergamot','Dandelion','7c9c60 587444 b4cc98 d888d8',{types:['Bloom','Sky','Tide']});
+S(G,'Impatiens capensis','Jewelweed','Dandelion','88bc60 60903c c4e098 f89018',{types:['Tide','Bloom','Lumen'],o:{bulk:.9}});
+S(G,'Aquilegia canadensis','Wild columbine','Dandelion','689450 486c34 a4c880 e83828',{types:['Ember','Bloom','Sky'],o:{bulk:.85}});
+S(G,'Viola sororia','Common blue violet','Dandelion','58a048 387830 98d07c 5848c8',{types:['Bloom','Tide','Gloom'],o:{len:.75,bulk:.9}});
+S(G,'Ranunculus acris','Tall buttercup','Dandelion','6ca444 4c7c2c acd47c f8e818',{types:['Lumen','Venom','Bloom'],o:{len:1.3,bulk:.75}});
+S(G,'Hemerocallis fulva','Orange daylily','Dandelion','74b04c 508434 b4dc8c f06c10',{types:['Ember','Bloom','Wild'],o:{len:1.2}});
+S(G,'Nymphaea odorata','White water lily','Aloe','4c8c74 346454 8cc0a4 fcf4f4',{leaf:'#389458',cap:['#f8d030','#f8e880'],types:['Tide','Lumen','Bloom'],o:{top:'pads',len:.75}});
+S(G,'Alliaria petiolata','Garlic mustard','Aloe','c4bc94 948c64 e8e4c4 f4f4e8',{leaf:'#64a840',types:['Venom','Wild','Bloom']});
+S(G,'Arisaema triphyllum','Jack-in-the-pulpit','Aloe','6c2c44 4c1c30 a46478 78b848',{leaf:'#4c8c38',types:['Gloom','Venom','Bloom'],o:{len:1.35,bulk:.85}});
+S(G,'Fraxinus americana','White ash','Maple','9c9284 706860 c4bcac a05878',{leaf:'#7c5c84',types:['Bloom','Sky','Stone']});
+S(G,'Tilia americana','Basswood','Maple','8c7460 644c3c b49c84 e8d868',{leaf:'#7cac44',types:['Bloom','Lumen','Wild'],o:{bulk:1.15}});
+S(G,'Fagus grandifolia','American beech','Maple','a8acb0 7c8084 ccd0d0 d89838',{leaf:'#c89438',skin:'smooth',types:['Metal','Bloom','Lumen']});
+S(G,'Populus tremuloides','Trembling aspen','Maple','d8dcc4 80846c eef0dc f0d838',{leaf:'#e8c828',skin:'smooth',pattern:'speckles',spot:'#444838',types:['Lumen','Sky','Bloom'],o:{len:1.4,bulk:.8}});
+S(G,'Salix babylonica','Weeping willow','Maple','8c7c50 645834 b4a474 c8e060',{leaf:'#a8c848',types:['Tide','Bloom','Gloom'],o:{bulk:1.1}});
+S(G,'Prunus serotina','Black cherry','Maple','4c3034 301c20 745458 d81838',{leaf:'#386434',types:['Gloom','Bloom','Venom']});
+S(G,'Malus domestica','Apple tree','Maple','8c6448 604430 b49070 e82828',{leaf:'#5c9c34',types:['Bloom','Lumen','Wild']});
+S(G,'Juglans nigra','Black walnut','Maple','4c3828 30221a 745c48 a8b838',{leaf:'#789434',types:['Stone','Bloom','Gloom'],o:{bulk:1.2}});
+S(G,'Tsuga canadensis','Eastern hemlock','Pine','5c3c30 3c261e 8c685c 78a888',{leaf:'#1c5448',types:['Gloom','Bloom','Frost']});
+S(G,'Larix laricina','Tamarack','Pine','8c6040 60402c b89470 f0b828',{leaf:'#d8a020',types:['Lumen','Frost','Bloom']});
+
+G = 'fungus';
+S(G,'Ganoderma applanatum','Artist\'s conk','Fly agaric','d8c4a8 a8906c f0e4d0 8c5830',{cap:['#6c4830','#f0ece0'],types:['Stone','Spore','Gloom'],o:{top:'shelf',bulk:1.15,len:.85}});
+S(G,'Laetiporus sulphureus','Chicken of the woods','Fly agaric','f8d888 d8a850 fcecc0 f87818',{cap:['#f87414','#f8d828'],types:['Ember','Spore','Lumen'],o:{top:'shelf'}});
+S(G,'Cerioporus squamosus','Dryad\'s saddle','Fly agaric','e8dcc0 c0ac88 f8f0dc 7a5430',{cap:['#c89c54','#6c4824'],types:['Spore','Wild','Stone'],o:{top:'shelf'}});
+S(G,'Fomitopsis betulina','Birch polypore','Fly agaric','e8e0d0 b8ac98 f8f4e8 a88c6c',{cap:['#c0a488','#f4f0e4'],types:['Spore','Frost','Stone'],o:{top:'shelf',len:1.1}});
+S(G,'Ramaria stricta','Coral fungus','Fly agaric','f0d8b0 c8a878 faecd0 f89858',{cap:['#e8a860','#f8e8a0'],types:['Spore','Crystal','Ember'],o:{top:'coral'}});
+S(G,'Hericium erinaceus','Lion\'s mane mushroom','Fly agaric','f4f0e0 d0c8ac fcfaf0 e0d0a0',{cap:['#f4f0e0','#d8ccaa'],skin:'fur',types:['Lumen','Spore','Wild'],o:{top:'puff',bulk:1.15}});
+S(G,'Lycoperdon perlatum','Gem-studded puffball','Fly agaric','e8dcc0 bcaa88 f8f0dc 8c7450',{cap:['#e4d4b0','#8c7048'],types:['Spore','Stone','Sky'],o:{top:'puff',bulk:.9}});
+S(G,'Marasmius oreades','Fairy ring mushroom','Fly agaric','f0dcb4 c8ac80 faecd0 b07838',{cap:['#c8904c','#e8bc78'],types:['Spore','Lumen','Wild'],o:{bulk:.75,len:1.3}});
+S(G,'Flammulina velutipes','Velvet foot','Fly agaric','8c5828 4c2c14 c89858 f89818',{cap:['#f09018','#f8b848'],types:['Frost','Spore','Ember'],o:{bulk:.85,len:1.2}});
+S(G,'Armillaria mellea','Honey mushroom','Fly agaric','d8b47c a88450 f0d8a8 b87820',{cap:['#c88c24','#6c4418'],types:['Spore','Wild','Gloom']});
+S(G,'Amanita bisporigera','Destroying angel','Fly agaric','f8f8f4 d0d4d8 fefefc c8e0e8 101418',{cap:['#fbfbf8','#e8ecee'],eyes:'fierce',types:['Venom','Frost','Gloom'],o:{len:1.35,bulk:.85}});
+S(G,'Coprinopsis atramentaria','Common ink cap','Fly agaric','d8d4d0 a8a4a0 f0eeea 2c2830',{cap:['#7c787c','#34303a'],types:['Gloom','Spore','Tide'],o:{len:1.2,bulk:.9}});
+S(G,'Stropharia rugosoannulata','Wine cap','Fly agaric','f0e4cc c8b898 faf2e0 8c2c40',{cap:['#842838','#d0a890'],types:['Spore','Bloom','Venom'],o:{bulk:1.15}});
+S(G,'Clitocybe nuda','Wood blewit','Fly agaric','c8b0e0 9c80bc e4d4f4 7c48b0',{cap:['#8c5cc0','#c4a4e4'],types:['Crystal','Spore','Gloom']});
+S(G,'Sarcoscypha austriaca','Scarlet cup','Fly agaric','f4ecdc ccc0a8 fcf6ea e81828',{cap:['#d81420','#f8e8d8'],types:['Ember','Spore','Bloom'],o:{bulk:.85,len:.7}});
