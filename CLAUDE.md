@@ -23,8 +23,9 @@ Read `PLAN.md` (how it is built, what is next) and `DESIGN.md` (what the game sh
 
 ## Where things stand (Jan 1, 2027)
 - v14 (bird and plant second opinions) is on `main`. The owner said scanning seemed to work on the Pixel 7 in v13.
-- v15 (the grid fight test) is built on a branch. Check whether it has been merged.
+- v15 (the first grid fight test) is on `main`. The owner found it barebones and boring.
+- v16 (the fight rebuilt with frog, moose and beaver) is built on a branch. Check whether it has been merged.
 - Not tested yet: the bird helper's speed and memory on the phone, and Pl@ntNet with a real key.
 - The owner doesn't want to hunt for things to scan. Test with public iNaturalist photos instead.
-- Next: the owner plays the fight on the phone and says whether moving and shoving is fun. Change or keep it from that before building expeditions, bosses or more moves. Opus.
+- Next: the owner plays the fight on the phone and says whether the setups are fun. Change or keep it from that before building expeditions, bosses or more moves. Opus.
 - Visuals are parked: come back to art style and shape variety (see `DESIGN.md`). The style G prototype code is saved in the owner's Claude project as `art-style-G-prototype.md`; ask for it when that work starts.

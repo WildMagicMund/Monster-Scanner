@@ -14,8 +14,9 @@ No money spent. Phone: Pixel 7. Testing mostly on PC. Web page on GitHub Pages, 
 - species.js: the species list (one line per species), rarity lists and the protected-in-Ontario list
 - helpers.js: second opinions for birds and plants, and how they are blended with the main model
 - bird-vectors.bin: prepared bird names for the bird helper. Remake it with make-bird-vectors.py after adding or renaming a bird (ask Claude to do this)
-- fight.html: the grid fight test page. Only reads the collection, never changes it
+- fight.html: the grid fight test page. Doesn't touch the collection
 - fight.js: the fight's rules and layouts, no drawing
+- fight-test.js: plays the fight automatically to check it. Not used by the site
 - species-vectors.bin: prepared species names for faster loading. Remake it with the "Save species file" dev button after adding species
 
 When a version changes, raise all of these together: the heading, `VERSION` and every `?v=` number in index.html, `version` in save.js, helpers.js and fight.js, the heading and `VERSION` in fight.html, and the `?v=` numbers in fight.html, speed.html and creature-lab.html. The page shows a warning if save.js or helpers.js doesn't match.
@@ -50,19 +51,26 @@ When a version changes, raise all of these together: the heading, `VERSION` and 
    Photo test, Jan 1, 2027: 440 recent iNaturalist bird photos, half to set the blend, half to check it. On the checking half (220) the first guess was right 76% before and 89% after; top three 87% and 94%. 134 photos of other things came out the same as before. Both models learned from iNaturalist, so real life may be a little lower.
    The plant blend strength is a guess, tried only with made-up replies.
 4. Simple Haven: built in v13. Home screen with four creatures (newest by default, swap from their card; choice kept in localStorage "wildholt-team", not in backups), bounce and blink, big Scan button, count of photos waiting
-5. One small grid fight: built in v15 as a test. The question is whether moving and shoving is fun. Waiting for the owner's verdict
+5. One small grid fight: built in v15 as a test, which felt boring. Rebuilt in v16 as a puzzle-like fight with three fixed pets. Waiting for the owner's verdict
 6. Emotes for bird and four-legged, three each, then plants, then the rest over time. Opus
 7. Duplicates: keep it or take a piece, whole-body paint (Sonnet), then single-part paint (Opus)
 
 After the fight test: expeditions first, then the rest of the design doc.
 
-## Fight rules (v15, approved by the owner)
-- 6 by 6, two nests sharing 4 hearts, 5 turns, 3 fixed layouts, no luck. One mission type: protect the nests. Lose if nest hearts run out or all four are worn out.
+## Fight rules (v16, approved by the owner)
+- v15 (6 by 6, pick four of five kinds) felt barebones and boring. v16 is a tactical test with three fixed pets that set each other up. Teams of 3 are only for this test.
+- 8 by 8, three nests sharing 4 hearts, 5 turns, 3 fixed layouts, no luck. Lose if nest hearts run out or all three pets are worn out.
 - Each turn: wild animals move and show plans; each of yours may move once, then act once (never move after acting); attacks happen in the order shown; marked arrivals appear. Blocking an arrival costs whoever stands there a heart and it tries again. At most 3 wild animals; extra arrivals wait.
-- Yours: four-legged (3 hearts, moves 3, Charge needs a target), bird (2, 4, Gust), frog (3, 2, jumps but not over water, Tongue), turtle (4, 2, can't be shoved or pulled, Shell slam), plant or fungus (3, 1, Roots every other turn). Other body types can't fight yet.
-- Wild: coyote (2, bites 1 square), moose (3, charges up to 3), striped skunk (2, sprays 2 squares). They move up to 2. Aim at a nest if they can, then at yours, else walk to the nearest nest. Ties: fewest steps, top to bottom, left to right, then up, right, down, left. They avoid stopping on arrival marks and squares another is about to hit.
-- Hits do 1 to whatever is there. A shoved animal keeps its attack direction. Bumps: piece into piece, both lose 1; rock 1; nest 1 and the nests 1; board edge nothing. Water stops a shove and soaks: wild animals lose their attack, yours lose the rest of their turn.
-- Computer-played check (200 fights for each layout and team): doing nothing, only blocking, and never moving won 0%. A careless player won 49%, a careful one 95%. Meadow is the easiest. If rules, hearts or layouts change, check again.
+- Frog (2 hearts, moves 3): hops over anything, lands on open ground. Yank: pulls the first animal in a line, any distance, to the square beside it.
+- Moose (3, 2): Launch: charges the first animal in a line, not through water. 1 damage, then it flies until it hits something. The moose takes its square, or stops beside it if it had no room to fly. Knocked out by the first hit: it doesn't fly.
+- Beaver (3, 2): Log on an empty square within 2, at most 2 out, or Tail Slap: 1 damage and a 1 square shove.
+- All of these work on friends. Rocks, nests and logs block Yank and Launch lines.
+- Wild: coyote (2 hearts, bites 1 square), black bear (3, charges up to 4), striped skunk (2, sprays 2 squares). They move up to 3. Aim at a nest if they can, then at yours, then at a log, else walk to the nearest nest. Ties: fewest steps, top to bottom, left to right, then up, right, down, left. They avoid stopping on arrival marks and squares another is about to hit.
+- A shoved or pulled animal keeps its attack direction. Crashes: animal into animal, both lose 1; rock or log 1, and the log breaks; nest 1 and the nests 1; board edge nothing. Water stops a shove or pull: wild animals lose their attack, yours lose the rest of their turn. An arrival breaks a log on its square.
+- Every layout starts with two wild animals going for nests and one for a pet, has a turn 1 with no nest damage, and can't be solved by moving alone.
+- Run `node fight-test.js` after changing rules, hearts or layouts. It checks the rules and layouts and plays 100 fights per kind of player. Target: a careful computer player wins 70 to 85%.
+  Results: doing nothing and random play won 0%. Meadow: careless 2%, careful 81%. Pond: 12%, 76%. Rocky hill: 17%, 74%. Careful wins that used Yank into Launch: 26%, 51%, 22%; a log crash: 6%, 0%, 11%; a redirected attack: 100% everywhere.
+- Not yet: animations, animal instincts, runs, upgrades, new attacks, objectives or terrain perks.
 
 ## Known facts for the emotes stage
 - The engine zooms to fit each frame, so a creature shrinks when its wings open. Use one frame size for a whole animation.
