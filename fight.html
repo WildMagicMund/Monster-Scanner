@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildholt fight test</title>
+<style>
+  body{font:16px system-ui,sans-serif;background:#14201a;color:#e8f0e9;max-width:560px;margin:auto;padding:12px}
+  h1{font-size:1.2rem;margin:4px 0 8px}
+  a{color:#8fd8a8} small{color:#9db8a5}
+  button,select{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #4d7a5c;background:#1f3327;color:inherit;cursor:pointer}
+  button:disabled{opacity:.45}
+  .go{background:#3c8a58}
+  [hidden]{display:none!important}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+  .row button{flex:1}
+  #warn{background:#7a2f26;color:#fff;padding:12px;border-radius:8px}
+  #team{display:grid;gap:8px}
+  #team label{display:flex;gap:10px;align-items:center;background:#1f3327;border:1px solid #4d7a5c;border-radius:10px;padding:8px}
+  #team canvas{width:56px;height:56px;flex:none}
+  #team input{width:22px;height:22px;flex:none}
+  #team span{line-height:1.3}
+  canvas{image-rendering:pixelated}
+  #top{display:flex;justify-content:space-between;font-weight:bold;margin:4px 2px}
+  #board{position:relative;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#35603f;touch-action:manipulation}
+  #cells{position:absolute;inset:0;display:grid;grid-template:repeat(6,1fr)/repeat(6,1fr)}
+  #cells button{position:relative;min-width:0;padding:0;border:0;border-radius:0;background:none;box-shadow:inset 0 0 0 .5px #0005}
+  #cells button:nth-child(odd){background:#ffffff08}
+  #cells button:focus-visible{outline:3px solid #fff;outline-offset:-3px;z-index:3}
+  #cells .W{background:#2f6a94!important}
+  #cells svg{position:absolute;inset:8%;width:84%;height:84%}
+  #cells .danger{box-shadow:inset 0 0 0 3px #ff9a5c;background:repeating-linear-gradient(45deg,#ff7a3c55 0 6px,#0000 6px 12px)}
+  #cells .N.danger{background:repeating-linear-gradient(45deg,#ff7a3c99 0 6px,#0000 6px 12px)}
+  .num{position:absolute;top:2px;right:2px;min-width:17px;height:17px;line-height:17px;border-radius:99px;background:#ff9a5c;color:#1c0f06;font-size:12px;font-weight:bold;z-index:2}
+  #cells .come::after{content:"\25BC";position:absolute;left:0;right:0;bottom:0;font-size:17px;color:#fff;text-shadow:0 0 4px #000}
+  #cells .canMove::before{content:"";position:absolute;inset:34%;border-radius:50%;background:#bff5cf}
+  #cells .canHit{box-shadow:inset 0 0 0 4px #ffe27a}
+  #pieces{position:absolute;inset:0;pointer-events:none}
+  .piece{position:absolute;width:16.6667%;height:16.6667%;left:0;top:0}
+  .piece canvas{position:absolute;left:8%;top:2%;width:84%;height:84%}
+  .piece.right canvas{transform:scaleX(-1)}
+  .hp{position:absolute;left:0;right:0;bottom:1px;text-align:center;font-size:10px;line-height:12px;letter-spacing:-1px;color:#9ff0b4;text-shadow:0 0 3px #000,0 0 3px #000}
+  .wild .hp{color:#ffb08a}
+  .mine::before{content:"";position:absolute;inset:6% 6% 4%;border-radius:10px;border:2px solid #9ff0b4}
+  .mine.done::before{border:2px dashed #7c9a86}
+  .mine.done canvas{opacity:.65}
+  .mine.sel::before{border:3px solid #fff}
+  .way{position:absolute;left:0;top:0;width:17px;height:17px;line-height:16px;text-align:center;border-radius:99px;background:#ff9a5c;color:#1c0f06;font-size:12px;font-weight:bold}
+  .ghosts{opacity:.8}
+  @media (prefers-reduced-motion:no-preference){.piece{transition:transform .28s ease-out,opacity .28s}}
+  #say{min-height:4.4em;margin:8px 2px;line-height:1.4}
+  #say p{margin:0 0 4px}
+  #say .bad{color:#ffb08a}
+  details{margin:12px 0;border-top:1px solid #4d7a5c;padding-top:8px}
+  li{margin:4px 0}
+</style>
+</head>
+<body>
+<h1>Fight test <small>v15</small></h1>
+<p id="warn" role="alert" hidden></p>
+
+<main id="setup">
+  <p>Keep the nests safe for 5 turns. Pick four:</p>
+  <div id="team"></div>
+  <div class="row"><label>Place <select id="place"></select></label></div>
+  <div class="row"><button id="startBtn" class="go">Start</button></div>
+  <p><small>Just a test. Nothing here is saved, and your creatures can't be hurt or lost.</small></p>
+</main>
+
+<main id="game" hidden>
+  <div id="top"><span id="turnText"></span><span id="nestText"></span></div>
+  <div id="board"><div id="cells"></div><div id="pieces"></div></div>
+  <div id="say" role="status"></div>
+  <div class="row" id="doRow"><button id="actBtn">Action</button><button id="endBtn" class="go">End turn</button></div>
+  <div class="row" id="backRow"><button id="undoBtn">Undo move</button><button id="againBtn">Restart turn (1 left)</button></div>
+  <div class="row" id="overRow" hidden><button id="retryBtn" class="go">Try again</button><button id="teamBtn">Change team or place</button></div>
+</main>
+
+<details id="help">
+  <summary>How to play</summary>
+  <ul>
+    <li>Wild animals show their plans first. Striped squares get hit when you end the turn, in the order of the numbers.</li>
+    <li>Each of yours can move once, then act once. Tap a creature, then a dot to move it. Press its action, tap a target to see what would happen, then confirm.</li>
+    <li>A shoved animal still attacks the same way from its new square, so it can miss, or hit another wild animal.</li>
+    <li>Shoved into an animal: both lose a heart. Into a rock: it loses one. Into a nest: it and the nests lose one. Into water: it loses its attack. Into the edge: nothing.</li>
+    <li>&#9660; marks where a new animal arrives after this turn. Standing there blocks it but costs a heart.</li>
+    <li>Yours have a green frame. Wild ones have orange hearts.</li>
+  </ul>
+  <ul id="who"></ul>
+</details>
+<p><a href="index.html">Back to Wildholt</a></p>
+
+<script src="creatures.js?v=15"></script>
+<script src="species.js?v=15"></script>
+<script src="save.js?v=15"></script>
+<script src="fight.js?v=15"></script>
+<script>
+(() => {
+const VERSION = 15;
+const $ = id => document.getElementById(id);
+const bad = typeof makeCreature === 'undefined' ? 'creatures.js' : typeof lookOf === 'undefined' ? 'species.js' :
+  typeof Save === 'undefined' || Save.version !== VERSION ? 'save.js' :
+  typeof Fight === 'undefined' || Fight.version !== VERSION ? 'fight.js' : '';
+if (bad) {
+  $('warn').textContent = `${bad} is missing or out of date. Wait a minute, then reload the page.`;
+  $('warn').hidden = false; $('setup').hidden = true;
+  return;
+}
+const F = Fight, N = F.SIZE;
+function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+
+// ---------- Pictures: each look is drawn once, then copied ----------
+const BORROWED = { paw: 'Red fox', bird: 'Blue jay', frog: 'Green frog', turtle: 'Painted turtle', plant: 'Trillium' };
+const WILD_LOOK = { coyote: 'Coyote', moose: 'Moose', skunk: 'Striped skunk' };
+const plain = name => makeCreature(name, 'fight', {}, 0);
+const drawn = new Map();
+function picture(key, look) {
+  if (!drawn.has(key)) {
+    const cv = el('canvas', { width: 96, height: 96 });
+    try { const img = drawCreature(look(), { size: 96 }).open; cv.getContext('2d').putImageData(new ImageData(img.data, img.size), 0, 0); }
+    catch { cv.getContext('2d').fillText('?', 44, 50); }
+    drawn.set(key, cv);
+  }
+  const copy = el('canvas', { width: 96, height: 96 });
+  copy.getContext('2d').drawImage(drawn.get(key), 0, 0);
+  return copy;
+}
+
+// ---------- Choosing a team. Creatures are only read, never changed. ----------
+const KINDS = Object.keys(F.KINDS);
+const fighters = {};                 // kind -> { kind, name, key, look }
+const picked = new Set(KINDS.slice(0, 4));
+async function loadTeam() {
+  let list = [];
+  try { list = await Save.all(); }                        // newest first
+  catch { $('warn').textContent = "Your collection can't be opened here, so everyone is borrowed."; $('warn').hidden = false; }
+  for (const kind of KINDS) {
+    const own = list.find(m => { try { return F.BODY_KIND[ANIMALS[lookOf(m).animal].body] === kind; } catch { return false; } });
+    fighters[kind] = own ? { kind, name: own.nick, key: own.id, look: () => lookOf(own), from: `yours, ${own.species}` }
+      : { kind, name: BORROWED[kind], key: kind, look: () => plain(BORROWED[kind]), from: 'borrowed' };
+  }
+  $('team').replaceChildren(...KINDS.map(kind => {
+    const f = fighters[kind], k = F.KINDS[kind];
+    const box = el('input', { type: 'checkbox', checked: picked.has(kind), onchange: () => { box.checked ? picked.add(kind) : picked.delete(kind); ready(); } });
+    return el('label', {}, box, picture(f.key, f.look), el('span', {}, el('b', {}, f.name), ` (${f.from})`, el('br'),
+      el('small', {}, `${k.name}: ${k.hp} hearts, moves ${k.steps}. ${k.act}: ${k.info}`)));
+  }));
+  ready();
+}
+function ready() {
+  $('startBtn').disabled = picked.size !== 4;
+  $('startBtn').textContent = picked.size === 4 ? 'Start' : `Pick four (${picked.size} picked)`;
+}
+$('place').append(...F.LAYOUTS.map((l, i) => new Option(l.name, i)));
+$('who').append(...Object.values(F.WILD).map(w => el('li', {}, `Wild ${w.name.toLowerCase()} (${w.hp} hearts): ${w.info}`)));
+
+// ---------- The fight ----------
+const ROCK = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 34 8 17 17 7l12 3 8 13-2 11z" fill="#7d8580"/><path d="m8 17 9-10 12 3-9 9z" fill="#a3aaa5"/></svg>';
+const NEST = '<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="15" cy="17" rx="5" ry="7" fill="#dff1f4"/><ellipse cx="25" cy="17" rx="5" ry="7" fill="#cfe6ea"/><path d="M3 20c4 5 30 5 34 0-1 11-7 16-17 16S4 31 3 20z" fill="#a8753f"/><path d="M6 26c8 4 20 4 28 0M9 31c7 3 15 3 22 0" stroke="#6e4823" stroke-width="2" fill="none"/></svg>';
+const ARROWS = ['\u2191', '\u2192', '\u2193', '\u2190'];
+const hearts = (n, max) => '\u2665'.repeat(Math.max(0, n)) + '\u2661'.repeat(Math.max(0, max - Math.max(0, n)));
+let s, sel = null, aiming = false, preview = null;       // preview: { action, after }
+let undo = [], turnStart, restarts, playing = false, facing = new Map();   // facing: who looks right. Drawings look left.
+
+const cells = Array.from({ length: N * N }, (_, k) => el('button', { onclick: () => tap(k) }));
+$('cells').append(...cells);
+
+function begin() {
+  s = F.start(+$('place').value, KINDS.filter(k => picked.has(k)).map(kind => ({ kind, name: fighters[kind].name })));
+  restarts = 1; facing = new Map();
+  $('setup').hidden = true; $('game').hidden = false; $('overRow').hidden = true;
+  $('doRow').hidden = $('backRow').hidden = false;
+  $('pieces').replaceChildren();
+  freshTurn();
+  tell(['Striped squares will be hit. Tap one of your creatures.']);
+  scrollTo(0, 0);
+}
+function freshTurn() { s.log = []; turnStart = F.clone(s); undo = []; sel = null; aiming = false; preview = null; draw(); }
+function tell(lines, cls = '') { $('say').replaceChildren(...lines.map(t => el('p', { className: /nests? lose/i.test(t) ? 'bad' : cls }, t))); }
+const chosen = () => s.pieces.find(p => p.id === sel && !p.out);
+
+// Shows a state. Attack marks always come from that same state, so a preview shows the new danger too.
+function draw(view = preview?.after ?? s) {
+  const p = chosen(), moves = p && !aiming && !playing ? F.movesFor(s, p) : [];
+  const targets = p && aiming && !preview ? F.actionsFor(s, p).flatMap(a => a.squares) : [];
+  const attackers = F.wilds(view).filter(w => w.plan), danger = new Map();
+  attackers.forEach((w, i) => F.aim(view, w, w.plan.d).squares.forEach(k => danger.set(k, [...(danger.get(k) || []), i + 1])));
+  cells.forEach((c, k) => {
+    const g = view.map[k], x = k % N, y = Math.floor(k / N), there = F.at(view, x, y), come = view.arrivals.find(a => a.x === x && a.y === y);
+    c.className = [g === '.' ? '' : g, danger.has(k) ? 'danger' : '', come ? 'come' : '', moves.includes(k) ? 'canMove' : '', targets.includes(k) ? 'canHit' : ''].join(' ');
+    c.innerHTML = g === 'R' ? ROCK : g === 'N' ? NEST : '';
+    if (danger.has(k)) c.append(el('span', { className: 'num' }, danger.get(k).join(',')));
+    c.setAttribute('aria-label', [`Row ${y + 1}, column ${x + 1}`, { R: 'rock', W: 'water', N: 'nest' }[g],
+      there && `${F.nameOf(there)}, ${there.hp} hearts`, danger.has(k) && `will be hit, attack ${danger.get(k).join(' and ')}`,
+      come && `a ${F.WILD[come.kind].name.toLowerCase()} arrives here`, moves.includes(k) && 'can move here', targets.includes(k) && 'target'].filter(Boolean).join(', '));
+  });
+  // Pieces are kept between draws so they slide.
+  const have = new Map([...$('pieces').children].map(e => [+e.dataset.id, e]));
+  for (const q of view.pieces) {
+    let e = have.get(q.id);
+    if (q.out) { e?.remove(); continue; }
+    if (!e) {
+      const f = q.side === 'mine' ? fighters[q.kind] : { key: `wild ${q.kind}`, look: () => plain(WILD_LOOK[q.kind]) };
+      e = el('div', {}, picture(f.key, f.look), el('span', { className: 'hp' }), el('span', { className: 'way' }));
+      e.dataset.id = q.id; $('pieces').append(e);
+    }
+    have.delete(q.id);
+    if (q.plan?.d === 1 || q.plan?.d === 3) facing.set(q.id, q.plan.d === 1);
+    e.className = ['piece', q.side, q.side === 'mine' && q.acted ? 'done' : '', q.id === sel ? 'sel' : '', facing.get(q.id) ? 'right' : ''].join(' ');
+    e.style.transform = `translate(${q.x * 100}%,${q.y * 100}%)`;
+    e.children[1].textContent = hearts(q.hp, q.max);
+    const way = e.children[2];
+    way.hidden = !q.plan; way.textContent = q.plan ? ARROWS[q.plan.d] : '';
+  }
+  for (const e of have.values()) e.remove();              // gone after an undo
+  $('pieces').classList.toggle('ghosts', !!preview);
+  $('turnText').textContent = `Turn ${view.turn} of ${F.TURNS}`;
+  $('nestText').textContent = `Nests ${hearts(view.nest, F.NEST_HEARTS)}`;
+  $('nestText').setAttribute('aria-label', `Nests: ${view.nest} of ${F.NEST_HEARTS} hearts`);
+  const acts = p ? F.actionsFor(s, p) : [];
+  $('actBtn').disabled = playing || !acts.length;
+  $('actBtn').textContent = !p ? 'Action' : preview ? `Confirm ${F.KINDS[p.kind].act}` : aiming ? 'Cancel' : F.KINDS[p.kind].act;
+  $('actBtn').className = preview ? 'go' : '';
+  $('endBtn').className = preview ? '' : 'go';
+  $('endBtn').disabled = playing;
+  $('undoBtn').disabled = playing || !(undo.length || preview);
+  $('undoBtn').textContent = preview ? 'Cancel preview' : 'Undo move';
+  $('againBtn').disabled = playing || !restarts;
+  $('againBtn').textContent = `Restart turn (${restarts} left)`;
+}
+
+const ifEnded = state => { const n = F.forecast(state).nest; return n ? `If you end the turn now, the nests lose ${n}.` : 'If you end the turn now, the nests are safe.'; };
+function describe(p) {
+  const k = F.KINDS[p.kind], can = F.actionsFor(s, p).length;
+  tell([`${p.name}: ${p.acted ? 'done for this turn.' : p.moved ? 'has moved.' : `can move ${k.steps}.`}`,
+    ...(p.acted ? [] : [`${k.act}: ${k.info}${can ? '' : p.kind === 'plant' && s.turn < p.ready ? ' Resting this turn.' : ' No target from here.'}`]), ifEnded(s)]);
+}
+function showPreview(action) {
+  const after = F.clone(s);
+  F.act(after, sel, action);
+  preview = { action, after };
+  draw();
+  tell(['Preview:', ...(after.log.length ? after.log : ['Moved, no hearts lost.']), after.over === 'lost' ? 'This loses the fight!' : ifEnded(after), 'Tap the target again or press Confirm.']);
+}
+function confirm() {
+  const lines = preview.after.log;
+  F.act(s, sel, preview.action);
+  s.log = []; undo = []; preview = null; aiming = false;
+  if (s.over) return finish(lines);
+  draw();
+  tell([...lines, ifEnded(s)]);
+}
+function tap(k) {
+  if (playing || !s || s.over) return;
+  const p = chosen(), here = F.at(s, k % N, Math.floor(k / N));
+  if (p && aiming) {
+    const action = F.actionsFor(s, p).find(a => a.squares.includes(k));
+    if (preview) {
+      if (action && action.d === preview.action.d && action.target === preview.action.target) return confirm();
+      preview = null;
+    }
+    if (action) return showPreview(action);
+    aiming = false;
+  }
+  if (p && F.movesFor(s, p).includes(k)) {
+    undo.push(F.clone(s));
+    if (k % N !== p.x) facing.set(p.id, k % N > p.x);
+    F.move(s, p.id, k);
+    draw(); return describe(p);
+  }
+  if (here?.side === 'mine') { sel = here.id; draw(); return describe(here); }
+  sel = null; draw();
+  if (here) return tell([`${F.nameOf(here)}, ${here.hp} of ${here.max} hearts. ${F.WILD[here.kind].info}`, here.plan ? 'It will attack this turn.' : "It isn't attacking this turn."]);
+  const come = s.arrivals.find(a => a.x === k % N && a.y === Math.floor(k / N));
+  tell([come ? `A wild ${F.WILD[come.kind].name.toLowerCase()} arrives here after this turn.` : 'Tap one of your creatures.', ifEnded(s)]);
+}
+$('actBtn').onclick = () => {
+  const p = chosen();
+  if (!p) return;
+  if (preview) return confirm();
+  if (aiming) { aiming = false; draw(); return describe(p); }
+  aiming = true;
+  if (p.kind === 'turtle') return showPreview(F.actionsFor(s, p)[0]);   // only one way to do it
+  draw(); tell([`${F.KINDS[p.kind].act}: tap a yellow square to see what would happen.`]);
+};
+$('undoBtn').onclick = () => {
+  if (preview) { preview = null; aiming = false; } else s = undo.pop();
+  draw(); const p = chosen(); p ? describe(p) : tell([ifEnded(s)]);
+};
+$('againBtn').onclick = () => {
+  restarts--; s = F.clone(turnStart);
+  freshTurn(); tell(['Back to the start of the turn.', ifEnded(s)]);
+};
+$('endBtn').onclick = async () => {
+  preview = null; aiming = false; sel = null; playing = true; undo = [];
+  s.log = [];
+  // Work out the whole turn first, then show it one attack at a time.
+  const frames = [];
+  let told = 0;
+  F.endTurn(s, now => { const f = F.clone(now); f.lines = now.log.slice(told); told = now.log.length; if (now.over !== 'won') frames.push(f); });
+  for (const f of frames) {
+    draw(f); tell(f.lines.length ? f.lines : ['The wild animals move.']);
+    await new Promise(ok => setTimeout(ok, 500 + 450 * Math.min(f.lines.length, 3)));
+  }
+  playing = false;
+  if (s.over) return finish(frames.at(-1)?.lines.filter(Boolean) ?? []);
+  const last = frames.at(-1).lines;
+  freshTurn();
+  tell([...last, ifEnded(s)]);
+};
+function finish(lines) {
+  sel = null; draw();
+  $('doRow').hidden = $('backRow').hidden = true; $('overRow').hidden = false;
+  tell([s.over === 'won' ? `You kept the nests safe, with ${s.nest} of ${F.NEST_HEARTS} hearts left!`
+    : s.nest <= 0 ? 'The nests are lost this time.' : 'All four of yours are worn out.', ...lines]);
+}
+$('startBtn').onclick = $('retryBtn').onclick = begin;
+$('teamBtn').onclick = () => { $('game').hidden = true; $('setup').hidden = false; };
+try { if (!localStorage.getItem('wildholt-fight-help')) { $('help').open = true; localStorage.setItem('wildholt-fight-help', '1'); } } catch {}
+loadTeam();
+})();
+</script>
+</body>
+</html>
