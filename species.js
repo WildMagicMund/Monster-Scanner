@@ -659,3 +659,11 @@ function outOfSeason(s, month) {
   if (COLD_BLOODED.includes(s.group) && COLD.includes(month)) return true;
   return SEASONS.some(([months, names]) => months.includes(month) && names.includes(s.name));
 }
+
+// Finds the look to draw, even if a species was renamed after the creature was saved.
+function lookOf(m) {
+  if (ANIMALS[m.look.animal]) return m.look;
+  const now = SPECIES.find(s => s.sci === m.lookSci);
+  if (!now) throw new Error(`${m.look.animal} is no longer in creatures.js`);
+  return { ...m.look, animal: now.name };
+}

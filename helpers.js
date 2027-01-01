@@ -2,7 +2,7 @@
 // The main model decides what KIND of thing it is. A helper only changes the order inside its own group,
 // so a bird helper can never turn a squirrel into a bird. No page code in here.
 const Helpers = (() => {
-  const version = 14;               // must match VERSION in index.html
+  const version = 15;               // must match VERSION in index.html
 
   // How much each side counts: score = main * (main model) + helper * (log of the helper's score).
   // "bird" was set on real photos (see PLAN.md). "plant" is a guess until it is tried with a real key.

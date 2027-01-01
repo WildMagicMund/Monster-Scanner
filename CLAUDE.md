@@ -22,9 +22,9 @@ Read `PLAN.md` (how it is built, what is next) and `DESIGN.md` (what the game sh
 - `DESIGN.md` and `PLAN.md` in this repo are the up-to-date copies. Update them (with permission) when decisions change.
 
 ## Where things stand (Jan 1, 2027)
-- v13 (the simple Haven) is on `main`. The owner says scanning seems to work on the Pixel 7.
-- v14 (bird and plant second opinions) is built on a branch. Check whether it has been merged.
+- v14 (bird and plant second opinions) is on `main`. The owner said scanning seemed to work on the Pixel 7 in v13.
+- v15 (the grid fight test) is built on a branch. Check whether it has been merged.
 - Not tested yet: the bird helper's speed and memory on the phone, and Pl@ntNet with a real key.
 - The owner doesn't want to hunt for things to scan. Test with public iNaturalist photos instead.
-- Next: v15, one small grid fight (stage 5 in `PLAN.md`). Needs its own plan first. Opus.
+- Next: the owner plays the fight on the phone and says whether moving and shoving is fun. Change or keep it from that before building expeditions, bosses or more moves. Opus.
 - Visuals are parked: come back to art style and shape variety (see `DESIGN.md`). The style G prototype code is saved in the owner's Claude project as `art-style-G-prototype.md`; ask for it when that work starts.
