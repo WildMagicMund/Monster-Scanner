@@ -53,7 +53,7 @@ Two sides, connected but separate: collecting works on its own; strategy is ther
 - A relationship level, separate from fighting. Unlocked moves are the big milestones; bond is gradual, mostly cosmetic growth along the way.
 
 **Tactics**
-- Turn-based grid with movement and placement (Into the Breach is the reference). Teams of 4.
+- Turn-based grid with movement and placement (Into the Breach is the reference). Teams of 4 (the v16 fight test uses 3 fixed pets, just for that test).
 - Animal type shapes how a creature moves and targets.
 - Small random fights are fine.
 - Habitat bosses with personality and a little story (e.g. a swamp heron): aggressive animals to be subdued, never killed. Puzzle-like, so switching your four is rewarding but not required.
