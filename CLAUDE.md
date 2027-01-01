@@ -1,4 +1,4 @@
-# Wildholt (repo name: Monster-Scanner)
+# Wildholt
 
 A personal creature-scanning game: scan real animals and plants, get pixel-art creatures.
 Read `PLAN.md` (how it is built, what is next) and `DESIGN.md` (what the game should be) before starting work.
@@ -20,10 +20,11 @@ Read `PLAN.md` (how it is built, what is next) and `DESIGN.md` (what the game sh
 
 ## Docs
 - `DESIGN.md` and `PLAN.md` in this repo are the up-to-date copies. Update them (with permission) when decisions change.
-- `PLAN.md` mentions the design doc in the Claude project: use `DESIGN.md` instead.
 
-## Where things stand (Dec 31, 2026)
-- v13 (the simple Haven) is on `main`.
-- v12 and v13 have not been confirmed tested with real photos or on the phone (Pixel 7).
-- Next: real-photo testing of the v12 scanning changes. Then Pl@ntNet for plants, then WingCLIP for birds (see the queue in `PLAN.md`). Both suit Opus.
+## Where things stand (Jan 1, 2027)
+- v13 (the simple Haven) is on `main`. The owner says scanning seems to work on the Pixel 7.
+- v14 (bird and plant second opinions) is built on a branch. Check whether it has been merged.
+- Not tested yet: the bird helper's speed and memory on the phone, and Pl@ntNet with a real key.
+- The owner doesn't want to hunt for things to scan. Test with public iNaturalist photos instead.
+- Next: v15, one small grid fight (stage 5 in `PLAN.md`). Needs its own plan first. Opus.
 - Visuals are parked: come back to art style and shape variety (see `DESIGN.md`). The style G prototype code is saved in the owner's Claude project as `art-style-G-prototype.md`; ask for it when that work starts.

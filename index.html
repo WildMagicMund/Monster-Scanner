@@ -68,7 +68,7 @@
 </style>
 </head>
 <body>
-<h1>Wildholt <small>v13</small></h1>
+<h1>Wildholt <small>v14</small></h1>
 <p id="warn" role="alert" hidden></p>
 <nav>
   <button id="toHaven" aria-current="page">Haven</button>
@@ -98,6 +98,13 @@
   <button id="laterBtn" hidden>Identify later</button></div>
 <div id="choices"></div>
 <div id="monster" hidden></div>
+<details id="plantBox">
+  <summary>Plant helper: <span id="plantState">off</span></summary>
+  <p><small>With a free key from <a href="https://my.plantnet.org/" target="_blank" rel="noopener">my.plantnet.org</a>, photos that look like plants are sent to Pl@ntNet for a second opinion, without their location details. Pl@ntNet says it doesn't keep them. The key stays in this browser only and isn't in your backups.</small></p>
+  <div class="row"><input id="plantKey" type="password" placeholder="Paste your key" aria-label="Pl@ntNet key" autocomplete="off">
+    <button id="plantSave">Save key</button> <button id="plantRemove" hidden>Remove key</button></div>
+</details>
+<p><small>Bird helper: <a href="https://huggingface.co/johnlian/WingCLIP-0.3" target="_blank" rel="noopener">WingCLIP-0.3</a> by John Lian, <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>. Plant helper powered by Pl@ntNet.</small></p>
 <section id="later" hidden><h3>Waiting to be identified</h3><div id="laterList"></div></section>
 </main>
 
@@ -147,11 +154,12 @@
   <pre id="log"></pre>
 </details>
 
-<script src="creatures.js?v=13"></script>
-<script src="species.js?v=13"></script>
-<script src="save.js?v=13"></script>
+<script src="creatures.js?v=14"></script>
+<script src="species.js?v=14"></script>
+<script src="save.js?v=14"></script>
+<script src="helpers.js?v=14"></script>
 <script type="module">
-const VERSION = 13;                 // must match the ?v= numbers above and the version in save.js
+const VERSION = 14;                 // must match the ?v= numbers above and the version in save.js
 const MODEL = 'jsteinshouer/trail-bingo-bioclip-onnx';
 const BASE = `https://huggingface.co/${MODEL}/resolve/main/`;
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -165,7 +173,8 @@ const log = text => $('log').textContent += text + '\n';
 // Catches a file that was not uploaded, or an old copy the browser held on to.
 const missing = typeof makeCreature === 'undefined' ? 'creatures.js' :
   typeof PROTECTED === 'undefined' || typeof outOfSeason === 'undefined' ? 'species.js' :
-  typeof Save === 'undefined' || Save.version !== VERSION ? 'save.js' : '';
+  typeof Save === 'undefined' || Save.version !== VERSION ? 'save.js' :
+  typeof Helpers === 'undefined' || Helpers.version !== VERSION ? 'helpers.js' : '';
 if (missing) {
   $('warn').textContent = `${missing} is missing or out of date. Upload it next to index.html, wait a minute, then press Ctrl+F5.`;
   $('warn').hidden = false;
@@ -174,8 +183,8 @@ if (missing) {
 let ort, imageSession, table, lastFile, busy = false;
 
 // Keeps big downloads so they only happen once (where the browser allows it).
-async function download(file, label) {
-  const url = BASE + file;
+async function download(file, label, base = BASE) {
+  const url = base + file;
   let cache;
   try { cache = await caches.open(CACHE); } catch { log('No storage here: will re-download.'); }
   const hit = await cache?.match(url);
@@ -276,9 +285,10 @@ async function load() {
 const secs = t => ((performance.now() - t) / 1000).toFixed(1);
 
 // Centre-crop to 224x224 and normalise the colours the way the model expects.
-async function toTensor(file) {
+// crop is how much of the square to use.
+async function toTensor(file, crop = 1) {
   const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const side = Math.min(img.width, img.height);
+  const side = Math.min(img.width, img.height) * crop;
   const canvas = Object.assign(document.createElement('canvas'), { width: 224, height: 224 });
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
@@ -296,27 +306,85 @@ async function toTensor(file) {
 // With the lean on, harder-to-find and out-of-season species need a clearly better match.
 const RARITY_WEIGHT = [0, 1, 0.4, 0.1];
 const SEASON_WEIGHT = 0.25;
-function rank(vector, when = new Date()) {
+function rank(vector, when = new Date(), helper = null) {
   const lean = $('lean').checked, month = when.getMonth();
-  const logits = SPECIES.map((s, i) => {
+  const raw = SPECIES.map((s, i) => {
     let dot = 0;
     for (let j = 0; j < 512; j++) dot += vector[j] * table[i * 512 + j];
-    const weight = lean ? RARITY_WEIGHT[s.rarity] * (outOfSeason(s, month) ? SEASON_WEIGHT : 1) : 1;
-    return dot * 100 + Math.log(weight);
+    return dot * 100;
   });
-  const max = Math.max(...logits);
-  const exp = logits.map(x => Math.exp(x - max));
-  const sum = exp.reduce((a, b) => a + b);
-  return SPECIES.map((s, i) => ({ ...s, p: exp[i] / sum })).sort((a, b) => b.p - a.p);
+  const weights = SPECIES.map(s => lean ? Math.log(RARITY_WEIGHT[s.rarity] * (outOfSeason(s, month) ? SEASON_WEIGHT : 1)) : 0);
+  return Helpers.blend(SPECIES, raw, weights, helper);
 }
 
 // Several angles of one thing: average what the model saw in each.
 function combine(vectors) {
   if (vectors.length === 1) return vectors[0];
-  const size = v => Math.hypot(...v), out = new Float32Array(512);
-  for (const v of vectors) for (let j = 0; j < 512; j++) out[j] += v[j] / size(v);
+  const size = v => Math.hypot(...v), n = vectors[0].length, out = new Float32Array(n);
+  for (const v of vectors) for (let j = 0; j < n; j++) out[j] += v[j] / size(v);
   const scale = vectors.reduce((a, v) => a + size(v), 0) / vectors.length / size(out);
   return out.map(x => x * scale);
+}
+
+// ---------- Second opinions (the scoring lives in helpers.js) ----------
+const WING = 'https://huggingface.co/johnlian/WingCLIP-0.3/resolve/main/onnx/';
+const WING_WAIT = 60000;             // give up on a slow download after this long and use the main model alone
+let birds, wingFiles, wingSession;
+async function loadWing() {
+  if (wingSession) return;
+  wingFiles ??= (async () => [
+    await download('wingclip_visual_int8.onnx', 'bird helper, part 1 of 2, about 14 MB', WING),
+    await download('wingclip_visual_int8.data', 'bird helper, part 2 of 2, about 25 MB', WING),
+  ])();
+  let timer;
+  const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error('the bird helper is still downloading')), WING_WAIT); });
+  let files;
+  try { files = await Promise.race([wingFiles, late]); }
+  catch (e) { wingFiles.catch(() => { wingFiles = null; }); throw e.name === 'TypeError' ? new Error('the bird helper could not be downloaded') : e; }   // a failed download can be tried again
+  finally { clearTimeout(timer); }
+  if (!birds) {
+    const res = await fetch('bird-vectors.bin', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('bird-vectors.bin is missing');
+    birds = Helpers.readBirds(await res.arrayBuffer());
+  }
+  status('Starting the bird helper...');
+  wingSession = await ort.InferenceSession.create(files[0],
+    { executionProviders: ['wasm'], externalData: [{ path: 'wingclip_visual_int8.data', data: files[1] }] });
+  wingFiles = null;                  // free the memory; the browser still has its saved copy
+}
+
+const PLANT_KEY = 'wildholt-plantnet-key';
+function plantKey() { try { return localStorage.getItem(PLANT_KEY) || ''; } catch { return ''; } }
+
+// Asks the helper that fits what the main model saw. Any trouble leaves the main model's answer as it was.
+async function secondOpinion() {
+  shot.helper = null; shot.note = '';
+  const { ranked } = rank(combine(shot.vectors), shot.when);
+  const share = {};
+  for (const r of ranked) share[r.group] = (share[r.group] || 0) + r.p;
+  const t = performance.now();
+  try {
+    if (share.bird >= 0.15) {
+      await loadWing();
+      status('Asking the bird helper...');
+      for (const [i, file] of shot.files.entries()) {
+        if (shot.wing[i]) continue;
+        const res = await wingSession.run({ image: await toTensor(file, 224 / 248) });
+        shot.wing[i] = Float32Array.from(res.embedding.data);
+      }
+      shot.helper = Helpers.birdOpinion(combine(shot.wing), birds);
+      if (!shot.helper) shot.note = "The bird helper isn't sure this is a bird.";
+    } else if (share.plant >= 0.5 && plantKey()) {
+      status('Asking Pl@ntNet...');
+      const photos = [];
+      for (const file of shot.files) photos.push(await shrink(file));
+      shot.helper = await Helpers.askPlantNet(photos, plantKey(), SPECIES);
+    } else return;
+    log(`Second opinion took ${secs(t)} s`);
+  } catch (e) {
+    shot.note = `No second opinion: ${e.message || e}.`;
+    log(shot.note);
+  }
 }
 
 // ---------- Miss log: what was offered and what you picked. Stays on this device. ----------
@@ -326,7 +394,7 @@ function noteChoice(chose, how) {
   if (!shot) return;                               // fake scans are not logged
   const list = misses().filter(e => e.id !== shot.id);
   list.push({ id: shot.id, at: new Date().toISOString(), photos: shot.vectors.length,
-              offered: shot.offered, chose, how });
+              offered: shot.offered, main: shot.main, helper: shot.second, chose, how });
   try { localStorage.setItem(MISSES, JSON.stringify(list.slice(-500))); }
   catch { log('Could not save the miss log.'); }
   missSummary();
@@ -337,13 +405,14 @@ function missSummary() {
     `second or third ${n('other')}, searched ${n('search')}, only the group ${n('group')}, none ${n('none')}.`;
 }
 
-function show(ranked, fake) {
+function show(ranked, fake, off = 0, note = '') {
   const groups = {};
   for (const r of ranked) groups[r.group] = (groups[r.group] || 0) + r.p;
+  if (off) groups.plant = (groups.plant || 0) + off;      // plants that aren't on the list
   const [group, groupP] = Object.entries(groups).sort((a, b) => b[1] - a[1])[0];
   const sure = ranked[0].p >= 0.5;
   status((fake ? 'FAKE SCAN. ' : '') +
-    (sure ? `Looks like: ${ranked[0].name}. Right?` : `Not sure of the species. Maybe some kind of ${group}?`));
+    (sure ? `Looks like: ${ranked[0].name}. Right?` : `Not sure of the species. Maybe some kind of ${group}?`) + (note ? ` ${note}` : ''));
   const options = ranked.slice(0, 3).map((r, i) =>
     ({ label: `${r.name} (${r.sci}) ${Math.round(r.p * 100)}%`, pick: { ...r, fake }, how: i ? 'other' : 'first' }));
   const broad = { label: `Just "some kind of ${group}" ${Math.round(groupP * 100)}%`,
@@ -888,7 +957,8 @@ async function scan(file, fromLater = null) {
     const vector = await see(file);
     photo = await readPhoto(file);
     // A chosen photo is judged by the season it was taken in, as far as the file says.
-    shot = { id: Date.now().toString(36), vectors: [vector], when: new Date(file.lastModified || Date.now()) };
+    shot = { id: Date.now().toString(36), vectors: [vector], files: [file], wing: [], when: new Date(file.lastModified || Date.now()) };
+    await secondOpinion();
     offer();
   } catch (e) {
     status('Something broke: ' + (e.message || e) + ($('laterBtn').hidden ? '' : '. You can still press Identify later.'));
@@ -907,10 +977,16 @@ async function see(file) {
 }
 
 function offer() {
-  const ranked = rank(combine(shot.vectors), shot.when);
+  const { ranked, off, main, second, agree } = rank(combine(shot.vectors), shot.when, shot.helper);
   shot.offered = ranked.slice(0, 3).map(r => r.name);
+  shot.main = main;
+  shot.second = shot.helper?.unlisted ?? second;
+  const who = shot.helper?.group === 'plant' ? 'Pl@ntNet' : 'The bird helper';
+  const note = shot.note || (shot.helper?.unlisted ? `Pl@ntNet says ${shot.helper.unlisted}, which isn't on the list yet.`
+    : ranked[0].group !== shot.helper?.group ? '' : agree === true ? 'Both models agree.' : agree === false ? `${who} says ${second}, the main model says ${main}.` : '');
   log(ranked.slice(0, 5).map(r => `  ${(r.p * 100).toFixed(1)}% ${r.name}`).join('\n'));
-  show(ranked, false);
+  if (note) log(`  ${note}`);
+  show(ranked, false, off, note);
 }
 
 async function addAngle(file) {
@@ -922,6 +998,8 @@ async function addAngle(file) {
   status('Looking at the new angle...');
   try {
     shot.vectors.push(await see(file));
+    shot.files.push(file);
+    await secondOpinion();
     offer();
     status(`${$('status').textContent} (${shot.vectors.length} photos)`);
   } catch (e) {
@@ -962,6 +1040,19 @@ $('missClear').onclick = () => {
   try { localStorage.removeItem(MISSES); } catch {}
   missSummary();
 };
+function plantState() {
+  $('plantState').textContent = plantKey() ? 'on' : 'off';
+  $('plantRemove').hidden = !plantKey();
+}
+$('plantSave').onclick = () => {
+  const key = $('plantKey').value.trim();
+  if (!key) return;
+  try { localStorage.setItem(PLANT_KEY, key); $('plantKey').value = ''; }
+  catch { status('This browser would not save the key.'); }
+  plantState();
+};
+$('plantRemove').onclick = () => { try { localStorage.removeItem(PLANT_KEY); } catch {} plantState(); };
+plantState();
 try { $('lean').checked = localStorage.getItem('wildholt-lean') !== '0'; } catch {}
 missSummary();
 $('file').onchange = e => { scan(e.target.files[0]); e.target.value = ''; };
