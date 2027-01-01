@@ -1,6 +1,6 @@
 # Wildholt design doc
 
-Working title since Dec 31, 2026, possibly permanent (was MonsterScanner). The GitHub repo keeps its old name.
+Working title since Dec 31, 2026, possibly permanent. The GitHub repo has the same name.
 
 From the brainstorm of Dec 30-31, 2026. A starting point, not a locked spec.
 
